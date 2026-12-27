@@ -47,6 +47,11 @@
   .tem{color:var(--verde);font-weight:700}
   .nota{font-size:20px;font-weight:800;color:var(--destaque)}
   .motivos{color:var(--suave);font-size:12px}
+  .abas{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .abas button{background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .abas button.ativa{background:var(--destaque);color:#111;border-color:var(--destaque)}
+  [data-aba][hidden]{display:none !important}
+  .vazio{border:1.5px dashed var(--linha);border-radius:12px;padding:22px;text-align:center;color:var(--suave);line-height:1.6}
   .funil{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 14px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
   .funil:active{cursor:grabbing}
   .coluna{flex:0 0 250px;scroll-snap-align:start;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-height:160px;transition:border-color .15s,box-shadow .15s}
@@ -102,7 +107,15 @@
 <main>
   <div class="aviso">Esta é a interface do MAPro ativa no GitHub, com empresas de prova claramente marcadas. A coleta de verdade roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. Aqui nada é raspado e nenhuma mensagem é enviada.</div>
 
-  <section class="cartao">
+  <nav class="abas" id="abas" aria-label="Abas do MAPro">
+    <button type="button" data-ir="garimpo" class="ativa">Garimpo</button>
+    <button type="button" data-ir="mapa">Mapa e empresas</button>
+    <button type="button" data-ir="crm">CRM</button>
+    <button type="button" data-ir="agenda">Agenda</button>
+    <button type="button" data-ir="relatorio">Relatório</button>
+    <button type="button" data-ir="ferramentas">Ferramentas</button>
+  </nav>
+  <section class="cartao" data-aba="garimpo">
     <h2>Novo garimpo</h2>
     <p class="sub">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para enfileirar vários bairros da mesma cidade, separe por vírgula.</p>
     <form class="garimpo" id="formulario" novalidate>
@@ -118,7 +131,7 @@
     <div class="fila" id="fila"></div>
   </section>
 
-  <section class="visual">
+  <section class="visual" data-aba="mapa" hidden>
     <div class="cartao mapa">
       <h2>Mapa do bairro</h2>
       <p class="sub" id="mapaTitulo">Savassi, Belo Horizonte, MG</p>
@@ -126,13 +139,13 @@
       <p class="limite">O mapa busca bairro, cidade e estado, que é a busca que faz o Google desenhar o contorno do bairro quando ele reconhece o bairro como lugar. Se não reconhecer, mostra a região sem a linha do contorno. Clicar numa empresa aponta o mapa para o endereço dela.</p>
     </div>
     <div class="cartao">
-      <h2>Empresas do bairro em foco</h2>
+      <h2 id="tituloEmpresas">Empresas do bairro em foco</h2>
       <p class="sub">Informação separada em blocos: site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade com motivos. Instagram, Facebook, Linktree e WhatsApp não contam como site.</p>
       <div id="empresas"></div>
     </div>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="mapa" hidden>
     <h2>Buscar e filtrar</h2>
     <p class="sub">Filtros combinados, tudo junto: busca por nome ou telefone, etapa, site, avaliação, nota, etiqueta e responsável.</p>
     <div class="filtros">
@@ -146,18 +159,18 @@
     </div>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="agenda" hidden>
     <h2>Agenda de retorno</h2>
     <p class="sub" id="agendaAviso"></p>
     <div id="agenda"></div>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="relatorio" hidden>
     <h2>Relatório simples</h2>
     <div id="relatorio"></div>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="ferramentas" hidden>
     <h2>Ferramentas do usuário</h2>
     <p class="sub">Tudo guardado só no navegador desta pessoa. Nenhum disparo automático, mensagem só depois de revisão manual.</p>
     <p>
@@ -201,7 +214,7 @@
     </div>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="ferramentas" hidden>
     <h2>Tenha o seu MAPro</h2>
     <ol class="passos">
       <li>Abra <a href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">github.com/gazzire/MAPro</a>.</li>
@@ -213,8 +226,9 @@
     <p><a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Quero o meu MAPro no GitHub</a></p>
   </section>
 
-  <section class="cartao">
+  <section class="cartao" data-aba="crm" hidden>
     <h2>CRM próprio: funil que arrasta para o lado</h2>
+    <p class="sub" id="crmFoco"></p>
     <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado, entra no histórico e alimenta a agenda e o relatório. Quem preferir, muda pelo botão de etapa no cartão. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
     <div class="funil" id="funil"></div>
   </section>
@@ -303,6 +317,15 @@ function blocoSocial(e){
   return partes.length ? partes.join("<br>") : "Não achado";
 }
 
+function normalizar(t){
+  return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+}
+function doFoco(e){
+  return normalizar(e.estado)===normalizar(foco.estado)
+    && normalizar(e.cidade)===normalizar(foco.cidade)
+    && normalizar(e.bairro)===normalizar(foco.bairro)
+    && normalizar(e.nicho)===normalizar(foco.nicho);
+}
 function passaFiltro(e){
   var busca = document.getElementById("fBusca").value.trim().toLowerCase();
   var etapa = document.getElementById("fEtapa").value;
@@ -339,7 +362,7 @@ function mensagemDe(e){
 function desenharAgenda(){
   var hoje = new Date(); hoje.setHours(0,0,0,0);
   var grupos = {atrasadas:[],hoje:[],proximas:[]};
-  EMPRESAS.forEach(function(e){
+  EMPRESAS.filter(doFoco).forEach(function(e){
     if(!e.retorno || etapaDe(e)==="Cliente" || etapaDe(e)==="Descartado") return;
     var dia = new Date(e.retorno+"T00:00:00");
     grupos[dia<hoje?"atrasadas":(dia.getTime()===hoje.getTime()?"hoje":"proximas")].push(e);
@@ -357,16 +380,17 @@ function desenharAgenda(){
     lista("Atrasadas",grupos.atrasadas)+lista("Hoje",grupos.hoje)+lista("Próximas",grupos.proximas);
 }
 function desenharRelatorio(){
-  function conta(f){ return EMPRESAS.filter(f).length; }
+  var doFocoLista = EMPRESAS.filter(doFoco);
+  function conta(f){ return doFocoLista.filter(f).length; }
   var bairros = {}, nichos = {};
-  EMPRESAS.forEach(function(e){ bairros[e.bairro]=(bairros[e.bairro]||0)+1; nichos[e.nicho]=(nichos[e.nicho]||0)+1; });
+  doFocoLista.forEach(function(e){ bairros[e.bairro]=(bairros[e.bairro]||0)+1; nichos[e.nicho]=(nichos[e.nicho]||0)+1; });
   var rende = Object.keys(bairros).sort(function(a,b){
     function pontos(x){ return conta(function(e){return e.bairro===x && etapaDe(e)==="Cliente";})*10
       + conta(function(e){return e.bairro===x && ["Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;}); }
     return pontos(b)-pontos(a);
   })[0] || "ainda nenhum";
   document.getElementById("relatorio").innerHTML = "<ul>"
-    +"<li>Total de empresas: "+EMPRESAS.length+"</li>"
+    +"<li>Total de empresas de "+esc(foco.nicho)+" em "+esc(foco.bairro)+": "+doFocoLista.length+"</li>"
     +"<li>Sem site de verdade: "+conta(function(e){return !siteDeVerdade(e.site);})+"</li>"
     +"<li>Abordadas: "+conta(function(e){return ["Abordado","Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;})
     +" | Responderam: "+conta(function(e){return ["Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;})
@@ -377,10 +401,15 @@ function desenharRelatorio(){
 }
 function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharAgenda(); desenharRelatorio(); }
 function desenharEmpresas(){
-  var lista = EMPRESAS.filter(function(e){ return e.bairro.toLowerCase()===foco.bairro.toLowerCase() && passaFiltro(e); });
+  document.getElementById("tituloEmpresas").textContent =
+    "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado;
+  var lista = EMPRESAS.filter(function(e){ return doFoco(e) && passaFiltro(e); });
   var caixa = document.getElementById("empresas");
   if(!lista.length){
-    caixa.innerHTML = "<p class='sub'>Nenhuma empresa de prova neste bairro. As empresas de prova estão em Savassi, Centro e Lourdes. A coleta de verdade, no aplicativo local, enche esta lista com o bairro que você escolher.</p>";
+    caixa.innerHTML = "<div class='vazio'><strong>Ainda não há empresa de " + esc(foco.nicho)
+      + " em " + esc(foco.bairro) + ", " + esc(foco.cidade) + ", " + esc(foco.estado) + ".</strong><br>"
+      + "Nenhuma empresa de outro nicho é mostrada como resultado. "
+      + "A coleta de verdade roda no aplicativo local, na máquina da pessoa, e enche esta lista com as empresas desse nicho nesse bairro.</div>";
     return;
   }
   caixa.innerHTML = lista.map(function(e){
@@ -434,9 +463,11 @@ function desenharEmpresas(){
 }
 
 function desenharFunil(){
+  document.getElementById("crmFoco").textContent =
+    "Mostrando só " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + ".";
   var funil = document.getElementById("funil");
   funil.innerHTML = ETAPAS.map(function(etapa){
-    var dentro = EMPRESAS.filter(function(e){ return etapaDe(e)===etapa; });
+    var dentro = EMPRESAS.filter(function(e){ return doFoco(e) && etapaDe(e)===etapa; });
     var cartoes = dentro.map(function(e){
       var n = nota(e);
       var opcoes = ETAPAS.map(function(op){
@@ -546,6 +577,7 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
     return;
   }
   foco = {estado:estado, cidade:cidade, bairro:bairros[0], nicho:nicho};
+  if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
   recado.textContent = "Garimpo montado: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
   document.getElementById("fila").innerHTML = "Fila de bairros, um por vez: <b>" + esc(bairros.join(" depois ")) + "</b>. No aplicativo local, cada bairro é varrido na ordem e cada empresa nasce direto no funil.";
@@ -652,6 +684,21 @@ document.getElementById("atualizacao").addEventListener("click", function(){
     .catch(function(){ recado.textContent = "Não deu para conferir agora, sem rede ou sem resposta. Nada foi baixado."; });
 });
 desenharTudo();
+function mostrarAba(nome){
+  document.querySelectorAll("[data-aba]").forEach(function(sec){
+    sec.hidden = sec.getAttribute("data-aba") !== nome;
+  });
+  document.querySelectorAll("#abas button").forEach(function(b){
+    b.classList.toggle("ativa", b.getAttribute("data-ir") === nome);
+  });
+  try{ history.replaceState(null, "", "#" + nome); }catch(err){}
+}
+document.querySelectorAll("#abas button").forEach(function(b){
+  b.addEventListener("click", function(){ mostrarAba(b.getAttribute("data-ir")); });
+});
+var abaInicial = (location.hash || "#garimpo").slice(1);
+if(["garimpo","mapa","crm","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
+mostrarAba(abaInicial);
 </script>
 </body>
 </html>

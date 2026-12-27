@@ -1,3 +1,4 @@
+import pathlib
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Testes automatizados do MAPro. Rodar: python3 testes.py"""
@@ -484,6 +485,13 @@ def main():
              and "data-etapa" in pagina_completa
              and "Solte um cartão aqui" in pagina_completa
              and "aoSoltar" in pagina_completa)
+    pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
+    conferir("pagina com abas e nicho mandando no resultado",
+             all(('data-ir="' + aba + '"') in pagina_github for aba in
+                 ("garimpo", "mapa", "crm", "agenda", "relatorio", "ferramentas"))
+             and "function doFoco" in pagina_github
+             and "Ainda não há empresa de" in pagina_github
+             and "Nenhuma empresa de outro nicho é mostrada como resultado" in pagina_github)
     conferir("ferramentas na tela: importar, restaurar, modelo, copia",
              all(x in pagina_completa for x in
                  ("Importar lista existente", "Restaurar cópia de segurança",
