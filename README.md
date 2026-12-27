@@ -1,4 +1,4 @@
-# MAPro
+# MAPro - Web Scraping
 
 Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: o resultado fica na área de escolha e só o selecionado nasce no funil da ferramenta.
 

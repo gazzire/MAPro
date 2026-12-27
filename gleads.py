@@ -2475,22 +2475,20 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                      "em todo bairro: se não aparecer, o mapa mostra a região do bairro do mesmo jeito. "
                      "O mapa só carrega quando você abre este apoio, para não atrasar a tela.</p>")
     else:
-        mapa_html = ('<p class="limite-mapa">Preencha estado, cidade e bairro no filtro para o '
-                     "mapa mostrar o bairro neste apoio recolhível.</p>")
+        mapa_html = ('<p class="limite-mapa"></p>')
     lista_html = "".join(cartao_detalhado(e) for e in do_bairro) or \
-        '<p class="limite-mapa">Nenhuma empresa neste bairro ainda. Faça o garimpo acima.</p>'
+        '<p class="limite-mapa">Nada aqui ainda. Monte um garimpo.</p>'
     barra_escolha = ('<form method="post" action="/enviar-crm" id="formEscolha">'
-                     '<p class="sub">Área de escolha: nada entra no CRM sozinho. '
-                     'Selecione só o cliente que vai para o CRM. '
+                     '<p class="sub">'
+                     ''
                      '<strong id="contadorEscolha">0 selecionados</strong></p>'
                      '<button class="secundario" type="button" id="selecionarFiltrados">'
                      'Selecionar todos os filtrados</button> '
                      '<button type="submit">Enviar selecionados para o CRM</button>'
                      + lista_html + "</form>")
-    tela_visual = ('<section class="visual"><div class="lado-empresas"><h2>Empresas do bairro (' +
-                   str(len(do_bairro)) + '), área de escolha</h2>' + barra_escolha +
-                   '</div><details class="lado-mapa" id="mapaApoio"><summary><strong>Ver mapa do bairro</strong> '
-                   '(apoio, fora do caminho principal): ' +
+    tela_visual = ('<section class="visual"><div class="lado-empresas"><h2>Empresas (' +
+                   str(len(do_bairro)) + ')</h2>' + barra_escolha +
+                   '</div><details class="lado-mapa" id="mapaApoio"><summary><strong>Mapa</strong>: ' +
                    esc(", ".join(x for x in [bairro_foco, cidade_foco, estado_foco] if x) or "bairro") +
                    "</summary>" + mapa_html + "</details></section>")
 
@@ -2504,13 +2502,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     aviso_html = '<p class="aviso">' + aviso + "</p>" if aviso else ""
     total_empresas = con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"]
     if total_empresas == 0:
-        aviso_html += ('<section class="painel"><h2>Primeiro uso em um minuto</h2>'
-                       "<p>Sem manual, em quatro passos curtos: <strong>1.</strong> estado, "
-                       "<strong>2.</strong> cidade, <strong>3.</strong> bairro, o recorte do "
-                       "garimpo, <strong>4.</strong> nicho, o que procurar. Preencha os quatro "
-                       "campos abaixo e aperte Garimpar: o resultado fica na área de escolha e "
-                       "você seleciona só quem vai para o CRM. Ou abra as bases oficiais e baixe postos, "
-                       "escolas ou hospitais da sua cidade.</p></section>")
+        aviso_html += ('<section class="painel"><h2>Garimpo</h2>'
+                       "<p>Estado, cidade, bairro e nicho.</p></section>")
     from urllib.parse import urlencode
     filtro_qs = urlencode({k: v for k, v in
                            (("estado", estado), ("cidade", cidade), ("bairro", bairro), ("nicho", nicho)) if v})
@@ -2526,8 +2519,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             str(l["repetidas"]) + " já existiam" +
             (" | " + esc(l["motivo"]) if l["motivo"] else "") + "</li>"
             for l in lotes)
-        lotes_html = ('<section class="lotes"><h2>Últimos garimpos (progresso guardado, '
-                      'rodar de novo retoma sem rebuscar quem já entrou)</h2><ul>' +
+        lotes_html = ('<section class="lotes"><h2>Últimos garimpos</h2><ul>' +
                       itens + "</ul></section>")
     else:
         lotes_html = ''
@@ -2537,7 +2529,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             "<li><strong>" + esc(e["nome"]) + "</strong> | CNPJ " + esc(e["cnpj"] or "") +
             " | situação " + esc(e["receita_situacao"]) + " na Receita | " +
             esc(e["bairro"]) + ", " + esc(e["cidade"]) + ", " + esc(e["estado"]) +
-            " | fora do funil e da abordagem, só entra empresa ativa</li>" for e in fora)
+            " | fora do funil</li>" for e in fora)
         fora_html = ('<section class="painel"><h2>Fora por situação na Receita (' +
                      str(len(fora)) + ')</h2><ul>' + itens_fora + "</ul></section>")
     else:
@@ -2550,23 +2542,23 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                        for e in lista) or "<li>Nenhum.</li>"
     aviso_agenda = ""
     if agenda["atrasadas"] or agenda["hoje"]:
-        aviso_agenda = ('<p class="aviso">Agenda de retorno: ' +
-                        str(len(agenda["atrasadas"])) + " atrasada(s) e " +
-                        str(len(agenda["hoje"])) + " para hoje. Veja a lista abaixo.</p>")
-    agenda_html = ('<section class="painel"><h2>Agenda de retorno</h2>'
+        aviso_agenda = ('<p class="aviso">Agenda: ' +
+                        str(len(agenda["atrasadas"])) + " atrasadas, " +
+                        str(len(agenda["hoje"])) + " para hoje.</p>")
+    agenda_html = ('<section class="painel"><h2>Agenda</h2>'
                    "<h3>Atrasadas</h3><ul>" + itens_agenda(agenda["atrasadas"]) + "</ul>"
                    "<h3>Hoje</h3><ul>" + itens_agenda(agenda["hoje"]) + "</ul>"
                    "<h3>Próximas</h3><ul>" + itens_agenda(agenda["proximas"]) + "</ul></section>")
     rel = relatorio(con)
     rende = rel["bairro_que_mais_rende"] or {}
-    relatorio_html = ('<section class="painel"><h2>Relatório simples</h2><ul>'
-        "<li>Total de empresas ativas ou não conferidas no funil: " + str(rel["total"]) + "</li>"
+    relatorio_html = ('<section class="painel"><h2>Relatório</h2><ul>'
+        "<li>No funil: " + str(rel["total"]) + "</li>"
         "<li>Fora por situação na Receita: " + str(rel["fora_situacao"]) +
         " | Situação não conferida: " + str(rel["nao_conferidas"]) + "</li>"
-        "<li>MEI: " + str(rel["mei"]) + " | Empresa de outro porte: " +
+        "<li>MEI: " + str(rel["mei"]) + " | Empresa: " +
         str(rel["empresa"]) + " | Ainda não conferido: " +
         str(rel["nao_conferidas"]) + "</li>"
-        "<li>Sem site de verdade: " + str(rel["sem_site"]) + "</li>"
+        "<li>Sem site: " + str(rel["sem_site"]) + "</li>"
         "<li>Abordadas: " + str(rel["abordadas"]) + " | Responderam: " +
         str(rel["responderam"]) + " | Viraram cliente: " + str(rel["clientes"]) + "</li>"
         "<li>Por bairro: " + esc(", ".join(str(x["bairro"]) + " (" + str(x["total"]) + ")"
@@ -2574,8 +2566,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         "<li>Por nicho: " + esc(", ".join(str(x["nicho"]) + " (" + str(x["total"]) + ")"
                                           for x in rel["por_nicho"])) + "</li>"
         "<li>Bairro que mais rende: " + esc(rende.get("bairro") or "ainda nenhum") +
-        " (" + str(rende.get("clientes") or 0) + " cliente(s), " +
-        str(rende.get("responderam") or 0) + " resposta(s))</li></ul></section>")
+        " (" + str(rende.get("clientes") or 0) + " clientes, " +
+        str(rende.get("responderam") or 0) + " respostas)</li></ul></section>")
     resumo_bases = resumo_bases_oficiais(con)
     blocos_bases = []
     for chave_setor, setor in SETORES_OFICIAIS.items():
@@ -2604,8 +2596,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             "<p>" + esc(i["detalhe"]) + " | Fonte: " + esc(i["fonte"]) +
             " (" + esc(i["fonte_data"]) + ")</p>"
             '</article>'
-            for i in itens_base) or ('<p class="limite-mapa">Nada guardado ainda nesta lista. '
-                                     'Baixe o recorte da sua cidade ou importe o arquivo fatiado.</p>')
+            for i in itens_base) or ('<p class="limite-mapa">Nada guardado. Cole o recorte abaixo.</p>')
         idade = idade_da_base(con, chave_setor)
         aviso_idade = ""
         if idade["total"]:
@@ -2622,8 +2613,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<a href="/base.csv?setor=' + chave_setor + '">Baixar arquivo fatiado para a página do GitHub</a></p>'
             '<form class="garimpo" method="post" action="/base-baixar">'
             '<input type="hidden" name="setor" value="' + chave_setor + '">'
-            '<label>Estado<input name="estado" placeholder="exemplo: MG" required></label>'
-            '<label>Cidade<input name="cidade" placeholder="exemplo: Belo Horizonte" required></label>'
+            '<label>Estado<input name="estado" placeholder="MG" required></label>'
+            '<label>Cidade<input name="cidade" placeholder="Belo Horizonte" required></label>'
             '<button type="submit">Baixar da fonte oficial e fatiar</button></form>'
             '<details><summary>Importar arquivo fatiado desta lista</summary>'
             '<form method="post" action="/base-importar">'
@@ -2634,28 +2625,23 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             'placeholder="Cole aqui o conteúdo do arquivo da fonte oficial"></textarea><br>'
             '<button type="submit">Importar sem misturar</button></form></details>'
             '<form method="post" action="/base-enviar" class="form-base-escolha">'
-            '<p class="sub">Área de escolha desta lista: só o selecionado nasce no CRM. '
+            '<p class="sub">'
             '<strong class="contador-base">0 selecionados</strong></p>'
             '<button class="secundario" type="button" class="selecionar-base">'
             'Selecionar todos os filtrados</button> '
             '<button type="submit">Enviar selecionados para o CRM</button>'
             + cartoes_base + "</form></section>")
-    bases_html = ('<section class="painel"><h2>Bases oficiais, tudo separado</h2>'
-                  "<p>Três listas separadas e nunca misturadas: postos pela ANP, escolas pelo "
-                  "Inep e hospitais pelo CNES. A base nacional é grande demais para a página "
-                  "do GitHub: aqui o aplicativo baixa a fonte oficial gratuita, fatia por "
-                  "estado e cidade e guarda local, só com você. Item que entra no CRM nasce "
-                  "no funil com fonte rotulada, Google de um lado e Receita do outro quando "
-                  "consultar o CNPJ. Só entra ativa.</p>"
+    bases_html = ('<section class="painel"><h2>Bases oficiais</h2>'
+                  "<p>Postos, escolas e hospitais, separados.</p>"
                   '<form method="post" action="/base-atualizar">'
-                  '<button type="submit">Atualizar bases oficiais com um toque</button></form>'
+                  '<button type="submit">Atualizar bases</button></form>'
                   "</section>" + "".join(blocos_bases))
-    ferramentas_html = """<section class="painel"><h2>Ferramentas do usuário</h2>
+    ferramentas_html = """<section class="painel"><h2>Ferramentas</h2>
 <p><a class="botao-link" href="/copia.json">Baixar cópia de segurança</a>
 <a class="botao-link" href="/atualizacao">Conferir atualização</a>
 <a class="botao-link" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">Abrir o MAPro no GitHub</a></p>
-<details><summary>Importar lista existente</summary>
-<p>Cole aqui o conteúdo do arquivo de planilha texto, separado por ponto e vírgula ou vírgula, com cabeçalho. Repetido pelo código do lugar ou pelo telefone não duplica.</p>
+<details><summary>Importar lista</summary>
+<p>Cole a planilha texto. Repetido não duplica.</p>
 <form method="post" action="/importar">
 <label>Estado <input name="estado"></label> <label>Cidade <input name="cidade"></label>
 <label>Bairro <input name="bairro"></label> <label>Nicho <input name="nicho"></label>
@@ -2663,12 +2649,12 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <textarea name="conteudo" rows="6" style="width:100%" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea><br>
 <button type="submit">Importar sem duplicar</button></form></details>
 <details><summary>Restaurar cópia de segurança</summary>
-<p>Cole aqui o conteúdo da cópia baixada. Atenção: restaurar troca os dados atuais pelos dados da cópia.</p>
+<p>Cole a cópia. Ela troca os dados atuais.</p>
 <form method="post" action="/restaurar">
 <textarea name="conteudo" rows="6" style="width:100%"></textarea><br>
 <button type="submit">Restaurar cópia</button></form></details>
-<details><summary>Modelo de mensagem por nicho, editável</summary>
-<p>Use {nome}, {nicho}, {oferta}, {bairro} e {cidade}. A mensagem continua saindo só depois da sua revisão manual, nenhum disparo automático.</p>
+<details><summary>Mensagem por nicho</summary>
+<p>{nome} {nicho} {oferta} {bairro} {cidade}</p>
 <form method="post" action="/modelo">
 <label>Nicho <input name="nicho" required></label><br>
 <textarea name="texto" rows="4" style="width:100%" required></textarea><br>
@@ -2677,20 +2663,20 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <section class="painel"><h2>Tenha o seu MAPro</h2>
 <ol>
 <li>Abra <a href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">github.com/gazzire/MAPro</a>.</li>
-<li>Aperte <strong>Fork</strong> para copiar o MAPro para a sua própria conta do GitHub.</li>
-<li>No seu repositório, em configurações, ligue o <strong>Pages</strong> no ramo <strong>main</strong>, pasta <strong>docs</strong>.</li>
-<li>O seu endereço fica <strong>usuario.github.io/MAPro</strong>, com o seu nome de usuário no lugar de usuario.</li>
+<li>Aperte <strong>Fork</strong>.</li>
+<li>Ligue o <strong>Pages</strong>: <strong>main</strong>, pasta <strong>docs</strong>.</li>
+<li>Seu endereço: <strong>usuario.github.io/MAPro</strong>.</li>
 </ol>
-<p>Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.</p>
+<p>Cada um com a sua cópia e os seus dados.</p>
 </section>
-<section class="painel"><h2>Ajuda rápida</h2>
+<section class="painel"><h2>Ajuda</h2>
 <ul>
-<li>Garimpo: estado, cidade, bairro e nicho são obrigatórios juntos. Um bairro por vez, pode enfileirar com vírgula.</li>
-<li>O robô roda deslogado, com limite por hora e parada no CAPTCHA. Ele nunca contorna bloqueio.</li>
-<li>Empresa encontrada fica na área de escolha: só o selecionado nasce no funil. Planilha só pelo botão Baixar planilha, quando você quiser.</li>
-<li>Mensagem preparada é só rascunho: revise antes de enviar. Nenhum disparo automático.</li>
-<li>Quem pediu para não ser abordado fica marcado e sai de qualquer abordagem.</li>
-<li>Faça cópia de segurança com um toque no botão acima e guarde o arquivo.</li>
+<li>Os quatro campos, juntos. Bairros por vírgula.</li>
+<li>Robô deslogado. Para no CAPTCHA.</li>
+<li>Só o selecionado vai para o CRM.</li>
+<li>Mensagem é rascunho. Revise antes.</li>
+<li>Não abordar fica fora.</li>
+<li>Fontes: IBGE, OpenStreetMap, ViaCEP, ANP, Inep, CNES e Receita.</li>
 </ul></section>"""
     return """<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
@@ -2711,7 +2697,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
   if(metaTema) metaTema.setAttribute("content", tema==="claro" ? "#f7f4ec" : "#0c0f14");
 })();
 </script>
-<title>MAPro, garimpo com CRM dentro</title>
+<title>MAPro - Web Scraping</title>
 <style>
 :root{--raio:16px;--espaco-1:8px;--espaco-2:16px;--espaco-3:24px;--espaco-4:36px;--fonte-titulo:Georgia,'Times New Roman',serif;--fonte-texto:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--fundo:#0c0f14;--painel:#151a22;--painel2:#1d242f;--campo:#0f141c;--texto:#f5f2ea;--suave:#c2cad6;--linha:#39434f;--linha-forte:#55626f;--destaque:#ffc42e;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#5ee08d;--vermelho:var(--vermelho);--azul:#8fc2ff;--placeholder:#93a1b1;--selo-prova-fundo:#453610;--selo-prova-texto:#ffd45e;--selo-nao-fundo:#4a1712;--selo-nao-texto:#ffb0a3;--aviso-fundo:#2b2110;--sombra:0 14px 34px rgba(0,0,0,.55);color-scheme:dark}
 html[data-tema="claro"]{--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light}
@@ -2807,33 +2793,32 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 @media(max-width:900px){header.topo,form.garimpo,.visual,.funil{padding-left:18px;padding-right:18px}.painel{margin-left:18px;margin-right:18px}}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style></head><body>
-<header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
+<header class="topo">""" + botao_planilha + """<h1>MAPro</h1><p class="sub">Web Scraping</p>
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
-<p class="sub"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></p>
-<p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. O resultado fica na área de escolha: você seleciona só o cliente que vai para o CRM, sem lista enorme automática e sem planilha no meio.</p><p class="sub"><strong>Seus dados ficam só com você</strong>, neste computador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p></header>
+<p class="sub">Melhor no computador. Seus dados ficam só neste computador.</p></header>
 """ + aviso_html + """
-<p class="sub" style="padding:10px 20px 0">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
+
 <form class="garimpo" method="post" action="/garimpar">
-<label>Tem o CEP? Digite e preenche estado, cidade e bairro<input id="cepLugar" name="cep_lugar" inputmode="numeric" placeholder="exemplo: 30140-071" autocomplete="off"></label>
-<label>1. Estado (obrigatório)<select id="estado" name="estado" required><option value="">Escolha o estado</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
-<label>2. Cidade (obrigatória)<input id="cidade" name="cidade" list="listaCidades" placeholder="escolha o estado primeiro" autocomplete="off" disabled required></label>
-<label>3. Bairro, o recorte do garimpo (obrigatório, pode enfileirar com vírgula)<input id="bairro" name="bairro" list="listaBairros" placeholder="escolha a cidade primeiro" autocomplete="off" disabled required></label>
+<label>CEP<input id="cepLugar" name="cep_lugar" inputmode="numeric" placeholder="30140-071" autocomplete="off"></label>
+<label>1 Estado<select id="estado" name="estado" required><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
+<label>2 Cidade<input id="cidade" name="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled required></label>
+<label>3 Bairro<input id="bairro" name="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled required></label>
 <datalist id="listaCidades"></datalist>
 <datalist id="listaBairros"></datalist>
-<p class="sub" id="lugarRecado" aria-live="polite">Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem. Cidades pelo IBGE, bairros pelo OpenStreetMap, CEP pelo ViaCEP. Bairro fora da lista: escreva no campo.</p>
-<label>4. Nicho, o que procurar no bairro (obrigatório)<input name="nicho" placeholder="exemplo: gráfica" required></label>
-<label>O que você quer vender<input name="oferta" placeholder="site e marketing para clínicas"></label>
-<label>Modo<select name="modo"><option value="detalhado">Detalhado: abre cada ficha, pega telefone e site</option><option value="rapido">Rápido: só a lista, sem abrir ficha</option></select></label>
-<button type="submit">Garimpar e jogar no funil</button>
-<button class="secundario" type="submit" formaction="/prova" formnovalidate>Carregar empresas de prova</button>
-<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar tudo</button>
+<p class="sub" id="lugarRecado" aria-live="polite"></p>
+<label>4 Nicho<input name="nicho" placeholder="gráfica" required></label>
+<label>Oferta<input name="oferta" placeholder="site e marketing"></label>
+<label>Modo<select name="modo"><option value="detalhado">Detalhado</option><option value="rapido">Rápido</option></select></label>
+<button type="submit">Montar garimpo</button>
+<button class="secundario" type="submit" formaction="/prova" formnovalidate>Empresas de prova</button>
+<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button>
 </form>
 <form class="garimpo" method="get" action="/">
-<label>Filtrar estado<input name="estado" value=\"""" + estado + """\"></label>
-<label>Filtrar cidade<input name="cidade" value=\"""" + cidade + """\"></label>
-<label>Filtrar bairro<input name="bairro" value=\"""" + bairro + """\"></label>
-<label>Filtrar nicho<input name="nicho" value=\"""" + nicho + """\"></label>
+<label>Estado<input name="estado" value=\"""" + estado + """\"></label>
+<label>Cidade<input name="cidade" value=\"""" + cidade + """\"></label>
+<label>Bairro<input name="bairro" value=\"""" + bairro + """\"></label>
+<label>Nicho<input name="nicho" value=\"""" + nicho + """\"></label>
 <label>Buscar nome ou telefone<input name="busca"></label>
 <label>Etapa<select name="etapa"><option value="">Todas</option><option>Novo</option><option>Qualificado</option><option>Abordado</option><option>Respondeu</option><option>Reunião</option><option>Cliente</option><option>Descartado</option></select></label>
 <label>Instagram<select name="instagram"><option value="">Todos</option><option value="tem">Tem</option><option value="nao">Não tem</option></select></label>
@@ -2844,11 +2829,11 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <label>Nota mínima<input name="nota_min" placeholder="50"></label>
 <label>Etiqueta<input name="etiqueta"></label>
 <label>Responsável<input name="responsavel"></label>
-<button type="submit">Filtrar funil</button>
+<button type="submit">Filtrar</button>
 </form>
 """ + aviso_agenda + tela_visual + """
-<section class="painel"><h2>CRM próprio: funil que arrasta para o lado</h2>
-<p>Arraste o cartão para outra etapa. Fica guardado.</p></section>
+<section class="painel"><h2>CRM</h2>
+<p>Arraste para mudar de etapa.</p></section>
 <main class="funil" id="funil">""" + colunas + """</main>
 """ + fora_html + agenda_html + relatorio_html + bases_html + ferramentas_html + lotes_html + """
 <script>
