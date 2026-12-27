@@ -46,7 +46,7 @@ from mapro_regras import (NAO_E_SITE, SITUACOES_CUIDADO, calcular_nota, cnpj_sit
 BASE = Path(__file__).resolve().parent
 BANCO = BASE / "gleads.db"
 PORTA = 8765
-VERSAO = "1.2.0"
+VERSAO = "1.3.0"
 REPOSITORIO = "https://github.com/gazzire/MAPro"
 
 ETAPAS = ["Novo", "Qualificado", "Abordado", "Respondeu", "Reunião", "Cliente", "Descartado"]

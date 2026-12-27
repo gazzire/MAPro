@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mapro"
-version = "1.2.0"
+version = "1.3.0"
 description = "MAPro: Web Scraping por estado, cidade, bairro e nicho com CRM próprio, Google e Receita lado a lado e bases oficiais separadas de postos, escolas e hospitais"
 readme = "README.md"
 requires-python = ">=3.10"
