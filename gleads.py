@@ -2723,7 +2723,7 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 .coluna{border-radius:16px;padding:16px}
 .cartao{border-radius:12px;padding:14px}
 form.garimpo label.nicho-destaque{flex:2 1 280px;color:var(--destaque);font-weight:800;font-size:14px}
-form.garimpo label.nicho-destaque input{border:2.5px solid var(--destaque);padding:17px 16px;font-size:20px;font-weight:700;background:var(--painel2)}
+form.garimpo label.nicho-destaque input{border:2.5px solid var(--destaque);padding:13px 15px;font-size:16px;font-weight:700;background:var(--painel2)}
 .sugestoes-nicho{display:flex;flex-wrap:wrap;gap:8px;align-content:center;flex:2 1 280px}
 .sugestoes-nicho button{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:9px 15px;font-size:14.5px}
 .sugestoes-nicho button.ativo{border-color:var(--destaque);color:var(--destaque)}
