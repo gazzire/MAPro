@@ -1793,9 +1793,10 @@ def ler_cartao_da_lista(cartao):
     nota = re.search(r'aria-label="(\d(?:[.,]\d)?) estrelas?', cartao)
     if nota:
         dados["avaliacao"] = float(nota.group(1).replace(",", "."))
-    telefone = re.search(r">\s*(\(\d{2}\)\s?9?\d{4}-\d{4})\s*<", cartao)
+    # De fora do Brasil o Google escreve +55 31 em vez de (31).
+    telefone = re.search(r">\s*(?:\((\d{2})\)|\+55\s(\d{2}))\s?(9?\d{4}-\d{4})\s*<", cartao)
     if telefone:
-        dados["telefone"] = telefone.group(1)
+        dados["telefone"] = "(" + (telefone.group(1) or telefone.group(2)) + ") " + telefone.group(3)
     for marca in re.findall(r"<a\b[^>]*>", cartao):
         destino = re.search(r'\shref="(http[^"]+)"', marca)
         if destino and 'data-value="Website"' in marca:
@@ -1994,7 +1995,9 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
     except Exception as erro:
         raise _erro_google(nicho, estado, cidade, bairro, erro) from erro
     try:
-        pagina.goto(url_da_busca(nicho, estado, cidade, bairro), timeout=60000)
+        # Pede a versao brasileira mesmo com o servidor em outro pais.
+        pagina.goto(url_da_busca(nicho, estado, cidade, bairro) + "?hl=pt-BR&gl=br",
+                    timeout=60000)
         pagina.wait_for_timeout(3500)
         motivo = detectar_bloqueio(pagina.content(), pagina.url)
         if motivo:

@@ -1427,6 +1427,10 @@ def main():
              and _lidas[0]["telefone"] == "(31) 99999-0000"
              and _lidas[0]["site"] == "http://exemplo.com.br/", str(_lidas))
 
+    _fora = gleads.ler_lista_html(_cartao.replace("(31) 99999-0000", "+55 31 99999-0000"))
+    conferir("telefone escrito com +55 pelo Google vira o formato brasileiro",
+             _fora[0]["telefone"] == "(31) 99999-0000", str(_fora))
+
     import os as _os
     import servidor_coletor as _sc
     _antes = _os.environ.get("RENDER_GIT_REPO_SLUG")
