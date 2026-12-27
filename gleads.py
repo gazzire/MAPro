@@ -40,6 +40,18 @@ REPOSITORIO = "https://github.com/gazzire/MAPro"
 
 ETAPAS = ["Novo", "Qualificado", "Abordado", "Respondeu", "Reunião", "Cliente", "Descartado"]
 
+ESTADOS_BRASIL = [('AC', 'Acre'), ('AL', 'Alagoas'), ('AP', 'Amapá'), ('AM', 'Amazonas'), ('BA', 'Bahia'), ('CE', 'Ceará'), ('DF', 'Distrito Federal'), ('ES', 'Espírito Santo'), ('GO', 'Goiás'), ('MA', 'Maranhão'), ('MT', 'Mato Grosso'), ('MS', 'Mato Grosso do Sul'), ('MG', 'Minas Gerais'), ('PA', 'Pará'), ('PB', 'Paraíba'), ('PR', 'Paraná'), ('PE', 'Pernambuco'), ('PI', 'Piauí'), ('RJ', 'Rio de Janeiro'), ('RN', 'Rio Grande do Norte'), ('RS', 'Rio Grande do Sul'), ('RO', 'Rondônia'), ('RR', 'Roraima'), ('SC', 'Santa Catarina'), ('SP', 'São Paulo'), ('SE', 'Sergipe'), ('TO', 'Tocantins')]
+
+# Escolha em cascata: estado, depois as cidades dele, depois os bairros dela.
+# Cidades pela API de Localidades do IBGE, gratuita e sem chave. Bairros pelo
+# OpenStreetMap, aberto e gratuito. CEP pelo ViaCEP, gratuito e sem chave,
+# como chave de conferencia do lugar, porque na Receita existe bairro com
+# nome errado: divergiu, mostra os dois e trabalha com o bairro do CEP,
+# sem apagar o bairro da Receita.
+URL_CIDADES_IBGE = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{uf}/municipios?orderBy=nome"
+URL_CEP_VIACEP = "https://viacep.com.br/ws/{cep}/json/"
+URL_BAIRROS_OSM = "https://overpass-api.de/api/interpreter"
+
 # Dominios que NAO contam como site de verdade.
 NAO_E_SITE = (
     "instagram.com", "facebook.com", "fb.com", "linktr.ee", "linktree",
@@ -106,7 +118,9 @@ def conectar(caminho=None):
                          ("cnpj", "TEXT"), ("receita_situacao", "TEXT"),
                          ("receita_dados", "TEXT"), ("receita_consultado_em", "TEXT"),
                          ("receita_mei", "INTEGER"), ("casamento_sugerido", "TEXT"),
-                         ("casamento_confianca", "INTEGER")):
+                         ("casamento_confianca", "INTEGER"), ("cep", "TEXT"),
+                         ("lugar_dados", "TEXT"), ("lugar_conferido", "INTEGER"),
+                         ("no_crm", "INTEGER DEFAULT 1")):
         if coluna not in colunas:
             con.execute("ALTER TABLE empresas ADD COLUMN " + coluna + " " + tipo)
     con.execute("""
@@ -285,6 +299,10 @@ def consultar_cnpj(cnpj, baixar=None):
         "porte": dados.get("porte") or "",
         "mei": bool(dados.get("opcao_pelo_mei")),
         "endereco_oficial": endereco,
+        "bairro_oficial": (dados.get("bairro") or "").title(),
+        "cidade_oficial": (dados.get("municipio") or "").title(),
+        "estado_oficial": (dados.get("uf") or "").upper(),
+        "cep_oficial": mascara_cep(dados.get("cep")),
         "telefone_oficial": formatar_telefone_oficial(dados.get("ddd_telefone_1")),
         "email_oficial": dados.get("email") or "",
         "fonte": "BrasilAPI, dados abertos de CNPJ da Receita Federal",
@@ -303,6 +321,154 @@ def formatar_telefone_oficial(telefone):
     if len(d) == 10:
         return "(" + d[:2] + ") " + d[2:6] + "-" + d[6:]
     return d
+
+
+
+def url_cidades_ibge(uf):
+    return URL_CIDADES_IBGE.format(uf=(uf or "").strip().upper())
+
+
+def normalizar_cidades_ibge(dados):
+    """Lista de cidades de um estado, so id e nome, em ordem alfabetica."""
+    cidades = [{"id": item.get("id"), "nome": item.get("nome") or ""}
+               for item in (dados or []) if isinstance(item, dict) and item.get("nome")]
+    return sorted(cidades, key=lambda c: sem_acento(c["nome"]))
+
+
+def consulta_bairros_osm(cidade, estado=""):
+    """Consulta aberta de bairros conhecidos da cidade no OpenStreetMap."""
+    cidade = (cidade or "").replace('"', "").strip()
+    return ('[out:json][timeout:25];'
+            'area["name"="' + cidade + '"]["admin_level"="8"]->.a;'
+            '(node["place"~"suburb|neighbourhood"](area.a);'
+            'way["place"~"suburb|neighbourhood"](area.a);'
+            'relation["place"~"suburb|neighbourhood"](area.a););out tags;')
+
+
+def normalizar_bairros_osm(dados):
+    """Nomes de bairro conhecidos, sem repetir, em ordem alfabetica."""
+    nomes = set()
+    for item in (dados or {}).get("elements", []):
+        nome = ((item.get("tags") or {}).get("name") or "").strip()
+        if nome:
+            nomes.add(nome)
+    return sorted(nomes, key=sem_acento)
+
+
+def url_cep(cep):
+    return URL_CEP_VIACEP.format(cep=so_digitos(cep))
+
+
+def normalizar_cep(dados):
+    """Rua, bairro, cidade e estado oficiais do CEP, ou None se nao achado."""
+    if not isinstance(dados, dict) or dados.get("erro"):
+        return None
+    if not (dados.get("localidade") and dados.get("uf")):
+        return None
+    return {
+        "cep": mascara_cep(dados.get("cep")),
+        "rua": dados.get("logradouro") or "",
+        "bairro": dados.get("bairro") or "",
+        "cidade": dados.get("localidade") or "",
+        "estado": (dados.get("uf") or "").upper(),
+        "ibge": str(dados.get("ibge") or ""),
+        "fonte": "ViaCEP, endereco oficial do CEP",
+    }
+
+
+def consultar_cep(cep, baixar=None):
+    """Consulta gratuita do CEP. Erro ou nao achado vira aviso, sem inventar."""
+    d = so_digitos(cep)
+    if len(d) != 8:
+        raise ValueError("CEP inválido: são 8 números.")
+    try:
+        if baixar is not None:
+            bruto = baixar(url_cep(d))
+        else:
+            pedido = urllib.request.Request(url_cep(d), headers={"User-Agent": "MAPro/" + VERSAO})
+            with urllib.request.urlopen(pedido, timeout=20) as resposta:
+                bruto = resposta.read().decode("utf-8")
+        dados = json.loads(bruto) if isinstance(bruto, (str, bytes)) else bruto
+    except Exception as erro:
+        raise ValueError("Não deu para conferir o CEP agora (rede ou fonte fora do ar). "
+                         "Lugar não conferido, nada foi inventado.") from erro
+    lugar = normalizar_cep(dados)
+    if lugar is None:
+        raise ValueError("CEP não achado. Lugar não conferido, confira o número.")
+    return lugar
+
+
+def conferir_lugar_por_cep(bairro_receita, lugar_cep):
+    """
+    Compara o bairro da Receita com o bairro do CEP. Divergiu, os dois
+    ficam rotulados e o bairro de trabalho e o do CEP, sem apagar o outro.
+    Sem CEP conferido, lugar nao conferido e o bairro de trabalho nao muda.
+    """
+    bairro_receita = (bairro_receita or "").strip()
+    if not lugar_cep:
+        return {"conferido": False, "bairro_receita": bairro_receita,
+                "bairro_cep": "", "bairro_trabalho": bairro_receita,
+                "divergencia": False, "motivo": "lugar não conferido"}
+    bairro_cep = (lugar_cep.get("bairro") or "").strip()
+    divergencia = bool(bairro_receita and bairro_cep and
+                       sem_acento(bairro_receita) != sem_acento(bairro_cep))
+    return {"conferido": True, "bairro_receita": bairro_receita,
+            "bairro_cep": bairro_cep,
+            "bairro_trabalho": bairro_cep or bairro_receita,
+            "divergencia": divergencia,
+            "rua": lugar_cep.get("rua") or "", "cidade": lugar_cep.get("cidade") or "",
+            "estado": lugar_cep.get("estado") or "", "cep": lugar_cep.get("cep") or "",
+            "fonte": lugar_cep.get("fonte") or ""}
+
+
+def guardar_conferencia_cep(con, empresa_id, baixar=None, cep=None):
+    """Confere o lugar da empresa pelo CEP da Receita, guardando os dois bairros."""
+    linha = con.execute("SELECT * FROM empresas WHERE id = ?", (empresa_id,)).fetchone()
+    if linha is None:
+        raise ValueError("Empresa não achada no funil.")
+    empresa = dict(linha)
+    receita = {}
+    if empresa.get("receita_dados"):
+        try:
+            receita = json.loads(empresa["receita_dados"])
+        except (ValueError, TypeError):
+            receita = {}
+    cep = cep or receita.get("cep_oficial") or empresa.get("cep") or ""
+    bairro_receita = receita.get("bairro_oficial") or ""
+    lugar = None
+    motivo = ""
+    if so_digitos(cep):
+        try:
+            lugar = consultar_cep(cep, baixar=baixar)
+        except ValueError as erro:
+            motivo = str(erro)
+    else:
+        motivo = "empresa sem CEP na Receita: lugar não conferido"
+    conferencia = conferir_lugar_por_cep(bairro_receita, lugar)
+    if motivo and not conferencia["conferido"]:
+        conferencia["motivo"] = motivo
+    con.execute(
+        "UPDATE empresas SET cep = ?, lugar_dados = ?, lugar_conferido = ?, "
+        "bairro = ? WHERE id = ?",
+        (mascara_cep(cep) if so_digitos(cep) else "",
+         json.dumps(conferencia, ensure_ascii=False),
+         1 if conferencia["conferido"] else 0,
+         conferencia["bairro_trabalho"] or empresa.get("bairro") or "",
+         empresa_id))
+    if conferencia["divergencia"]:
+        registrar(con, empresa_id,
+                  "Bairro divergente: Receita diz " + conferencia["bairro_receita"] +
+                  ", CEP diz " + conferencia["bairro_cep"] +
+                  ". Bairro de trabalho: " + conferencia["bairro_trabalho"] +
+                  ", sem apagar o da Receita.")
+    elif conferencia["conferido"]:
+        registrar(con, empresa_id, "Lugar conferido pelo CEP " +
+                  conferencia["cep"] + ": bairro " + conferencia["bairro_cep"] + ".")
+    else:
+        registrar(con, empresa_id, "Lugar não conferido: " +
+                  (conferencia.get("motivo") or "sem CEP") + ".")
+    con.commit()
+    return conferencia
 
 
 def guardar_cnpj(con, empresa_id, cnpj, baixar=None):
@@ -327,6 +493,7 @@ def guardar_cnpj(con, empresa_id, cnpj, baixar=None):
         registrar(con, empresa_id, "Saiu do funil: só entra empresa ativa. "
                   "Ficou na lista de fora por situação, com o motivo.")
     con.commit()
+    resultado["lugar"] = guardar_conferencia_cep(con, empresa_id, baixar=baixar)
     return resultado
 
 
@@ -354,6 +521,18 @@ def divergencias_fontes(empresa):
     if cnpj_situacao_cuidado(r.get("situacao")):
         sinais.append("situação " + r["situacao"].lower() +
                       " na Receita, com ficha ativa no Google")
+    lugar = {}
+    if empresa.get("lugar_dados"):
+        try:
+            lugar = json.loads(empresa["lugar_dados"])
+        except (ValueError, TypeError):
+            lugar = {}
+    if lugar.get("divergencia"):
+        sinais.append("bairro diferente: Receita " + (lugar.get("bairro_receita") or "") +
+                      ", CEP " + (lugar.get("bairro_cep") or "") +
+                      " (bairro de trabalho pelo CEP, sem apagar o da Receita)")
+    elif empresa.get("receita_dados") and not lugar.get("conferido"):
+        sinais.append("lugar não conferido pelo CEP")
     nome_google = sem_acento(empresa.get("nome")).replace(" (prova)", "")
     nomes_receita = [sem_acento(r.get("nome_fantasia")), sem_acento(r.get("razao_social"))]
     if nome_google and not any(nome_google in n or n in nome_google
@@ -484,6 +663,21 @@ def bloco_receita_texto(empresa):
         partes.append("porte: " + r["porte"])
     if r.get("endereco_oficial"):
         partes.append("endereço oficial: " + r["endereco_oficial"])
+    if r.get("bairro_oficial"):
+        partes.append("bairro na Receita: " + r["bairro_oficial"])
+    lugar = {}
+    if empresa.get("lugar_dados"):
+        try:
+            lugar = json.loads(empresa["lugar_dados"])
+        except (ValueError, TypeError):
+            lugar = {}
+    if lugar.get("conferido"):
+        partes.append("bairro pelo CEP: " + (lugar.get("bairro_cep") or "") +
+                      " (bairro de trabalho)")
+        if lugar.get("divergencia"):
+            partes.append("bairro divergente entre Receita e CEP, os dois guardados")
+    else:
+        partes.append("lugar não conferido pelo CEP")
     if r.get("telefone_oficial"):
         partes.append("telefone oficial: " + r["telefone_oficial"])
     if r.get("email_oficial"):
@@ -595,9 +789,12 @@ def ja_existe(con, empresa):
     return None
 
 
-def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=False):
+def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=False,
+                    direto_crm=False):
     """
-    Cria o cartao automatico no funil. Devolve (id, criado).
+    Cria o cartao na area de escolha. So nasce no funil do CRM quem a
+    pessoa selecionar e enviar, ou quem entrar direto com direto_crm.
+    Devolve (id, criado).
     Repetido pelo código do lugar ou pelo telefone nao duplica:
     so registra no historico que apareceu de novo no garimpo.
     """
@@ -626,9 +823,9 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
             tem_site, email, instagram, facebook, endereco, categoria, avaliacao, qtd_avaliacoes,
             link_maps, estado, cidade, bairro, nicho, oferta, nota, motivos, etapa,
             origem, prova, nao_abordar, proxima_acao, mensagem, coletado_em, criado_em,
-            etiquetas, responsavel, proxima_acao_data, horario, anuncia, anuncio_texto)
+            etiquetas, responsavel, proxima_acao_data, horario, anuncia, anuncio_texto, no_crm)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Novo',
-            ?, ?, 0, 'Revisar e abordar', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ?, ?, 0, 'Revisar e abordar', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (empresa.get("codigo_lugar"), empresa.get("nome"), empresa.get("telefone"),
          so_digitos(empresa.get("telefone")), empresa.get("site"), empresa["tem_site"],
          empresa.get("email"), empresa.get("instagram"), empresa.get("facebook"),
@@ -640,14 +837,36 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
          1 if prova else 0, mensagem, agora(), agora(),
          empresa.get("etiquetas"), empresa.get("responsavel"),
          empresa.get("proxima_acao_data"), empresa.get("horario"),
-         empresa.get("anuncia"), empresa.get("anuncio_texto")))
+         empresa.get("anuncia"), empresa.get("anuncio_texto"), 1 if direto_crm else 0))
     empresa_id = cur.lastrowid
     registrar(con, empresa_id,
-              "Entrou automática no funil pelo garimpo de " + nicho + " em " +
+              "Entrou na área de escolha pelo garimpo de " + nicho + " em " +
               ", ".join(p for p in [bairro, cidade, estado] if p) +
               ". Nota " + str(nota) + ": " + empresa["motivos"] + ".")
     con.commit()
     return empresa_id, True
+
+
+def enviar_selecionadas_crm(con, ids):
+    """So o selecionado nasce no funil. Ja no CRM nao duplica."""
+    enviadas = ja_estavam = 0
+    for empresa_id in ids or []:
+        try:
+            empresa_id = int(empresa_id)
+        except (TypeError, ValueError):
+            continue
+        linha = con.execute("SELECT no_crm FROM empresas WHERE id = ?",
+                            (empresa_id,)).fetchone()
+        if linha is None:
+            continue
+        if linha["no_crm"]:
+            ja_estavam += 1
+            continue
+        con.execute("UPDATE empresas SET no_crm = 1 WHERE id = ?", (empresa_id,))
+        registrar(con, empresa_id, "Selecionada e enviada para o CRM: nasceu no funil.")
+        enviadas += 1
+    con.commit()
+    return {"enviadas": enviadas, "ja_estavam": ja_estavam}
 
 
 def mudar_etapa(con, empresa_id, nova_etapa):
@@ -674,7 +893,7 @@ def marcar_nao_abordar(con, empresa_id, marcado=True):
 def lista_para_abordar(con):
     """Quem pode receber abordagem revisada: nunca quem esta marcado."""
     return con.execute(
-        "SELECT * FROM empresas WHERE nao_abordar = 0 AND " + SQL_ATIVA +
+        "SELECT * FROM empresas WHERE nao_abordar = 0 AND no_crm = 1 AND " + SQL_ATIVA +
         " AND etapa IN ('Novo', 'Qualificado') "
         "ORDER BY nota DESC").fetchall()
 
@@ -751,7 +970,7 @@ def agenda_retornos(con, hoje=None):
     """Lista do dia, atrasadas e próximas. Cliente e descartado ficam fora."""
     hoje = hoje or date.today()
     linhas = con.execute(
-        "SELECT * FROM empresas WHERE " + SQL_ATIVA +
+        "SELECT * FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
         " AND proxima_acao_data IS NOT NULL "
         "AND proxima_acao_data != '' AND etapa NOT IN ('Cliente', 'Descartado') "
         "ORDER BY proxima_acao_data, nota DESC").fetchall()
@@ -777,37 +996,37 @@ def relatorio(con):
     def conta(sql, params=()):
         return con.execute(sql, params).fetchone()["c"]
     por_bairro = [dict(l) for l in con.execute(
-        "SELECT bairro, COUNT(*) total FROM empresas WHERE " + SQL_ATIVA +
+        "SELECT bairro, COUNT(*) total FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
         " GROUP BY bairro ORDER BY total DESC, bairro")]
     por_nicho = [dict(l) for l in con.execute(
-        "SELECT nicho, COUNT(*) total FROM empresas WHERE " + SQL_ATIVA +
+        "SELECT nicho, COUNT(*) total FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
         " GROUP BY nicho ORDER BY total DESC, nicho")]
     rende = con.execute(
         "SELECT bairro, COUNT(*) total, "
         "SUM(CASE WHEN etapa = 'Cliente' THEN 1 ELSE 0 END) clientes, "
         "SUM(CASE WHEN etapa IN ('Respondeu', 'Reunião', 'Cliente') THEN 1 ELSE 0 END) responderam "
-        "FROM empresas WHERE " + SQL_ATIVA +
+        "FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
         " GROUP BY bairro ORDER BY clientes DESC, responderam DESC, total DESC LIMIT 1").fetchone()
     return {
-        "total": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA),
+        "total": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA),
         "fora_situacao": conta(
             "SELECT COUNT(*) c FROM empresas WHERE receita_situacao IS NOT NULL "
             "AND receita_situacao != '' AND upper(receita_situacao) != 'ATIVA'"),
-        "mei": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+        "mei": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
                      " AND receita_mei = 1"),
-        "empresa": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+        "empresa": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
                          " AND receita_mei = 0"),
         "nao_conferidas": conta(
-            "SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+            "SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA +
             " AND (receita_situacao IS NULL OR receita_situacao = '')"),
         "por_bairro": por_bairro,
         "por_nicho": por_nicho,
-        "sem_site": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA + " AND tem_site = 0"),
-        "abordadas": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
+        "sem_site": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA + " AND tem_site = 0"),
+        "abordadas": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND etapa IN "
                            "('Abordado', 'Respondeu', 'Reunião', 'Cliente')"),
-        "responderam": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
+        "responderam": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND etapa IN "
                              "('Respondeu', 'Reunião', 'Cliente')"),
-        "clientes": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA + " AND etapa = 'Cliente'"),
+        "clientes": conta("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1 AND " + SQL_ATIVA + " AND etapa = 'Cliente'"),
         "bairro_que_mais_rende": dict(rende) if rende else None,
     }
 
@@ -1838,7 +2057,7 @@ def validar_localizacao(estado, cidade, bairro):
 def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=False,
              modo="detalhado"):
     """
-    Roda o garimpo de um bairro e joga cada empresa direto no funil,
+    Roda o garimpo de um bairro e deixa cada empresa na área de escolha,
     assim que ela e coletada. Progresso guardado na tabela de lotes:
     se parar no meio, rodar de novo continua sem rebuscar quem já entrou.
     Devolve resumo com quantas entraram e quantas já existiam.
@@ -2013,7 +2232,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     linhas = filtrar_funil(con, estado, cidade, bairro, nicho, **filtros)
     por_etapa = {etapa: [] for etapa in ETAPAS}
     for linha in linhas:
-        por_etapa[linha["etapa"]].append(linha)
+        if linha["no_crm"]:
+            por_etapa[linha["etapa"]].append(linha)
 
     def cartao(e):
         selo = '<span class="selo prova">prova</span>' if e["prova"] else ""
@@ -2225,8 +2445,14 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             esc(e["etiquetas"] or "") + '">'
             '<input name="responsavel" placeholder="Responsável" value="' +
             esc(e["responsavel"] or "") + '"><button type="submit">Guardar</button></form>')
+        escolha = ('<label class="escolha"><input type="checkbox" checked disabled> '
+                   'Já está no CRM</label>' if e["no_crm"] else
+                   '<label class="escolha"><input type="checkbox" class="caixa-escolha" '
+                   'name="selecionada" value="' + str(e["id"]) + '"> '
+                   'Selecionar para o CRM</label>')
         return ('<article class="empresa" tabindex="0" data-mapa="' + esc(url_mapa_empresa(empresa)) +
-                '" onclick="apontarMapa(this, event)"><h3>' + esc(e["nome"]) + selos + "</h3>" +
+                '" onclick="apontarMapa(this, event)">' + escolha +
+                "<h3>" + esc(e["nome"]) + selos + "</h3>" +
                 '<div class="linha-meta">' + linha_meta + "</div>" +
                 '<div class="linha-local">' + " · ".join(partes_local) + "</div>" +
                 '<div class="pilulas">' + "".join(pilulas) + "</div>" +
@@ -2240,22 +2466,33 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     estado_foco = estado or (linhas[0]["estado"] if linhas else "")
     do_bairro = [e for e in linhas if not bairro_foco or e["bairro"] == bairro_foco]
     if bairro_foco:
-        mapa_html = ('<iframe id="mapa" title="Mapa do bairro" loading="lazy" src="' +
+        mapa_html = ('<iframe id="mapa" title="Mapa do bairro" loading="lazy" data-src="' +
                      esc(url_mapa_embutido(estado_foco, cidade_foco, bairro_foco)) + '"></iframe>'
                      '<p class="limite-mapa">Mapa do Google embutido sem chave paga, buscando ' +
                      esc(bairro_foco) + ", " + esc(cidade_foco) + ", " + esc(estado_foco) +
                      ". É essa busca que faz o Google desenhar o contorno do bairro quando ele "
                      "reconhece o bairro como lugar. Sem chave paga, o contorno não é garantido "
-                     "em todo bairro: se não aparecer, o mapa mostra a região do bairro do mesmo jeito.</p>")
+                     "em todo bairro: se não aparecer, o mapa mostra a região do bairro do mesmo jeito. "
+                     "O mapa só carrega quando você abre este apoio, para não atrasar a tela.</p>")
     else:
         mapa_html = ('<p class="limite-mapa">Preencha estado, cidade e bairro no filtro para o '
-                     "mapa mostrar o bairro aqui do lado esquerdo.</p>")
+                     "mapa mostrar o bairro neste apoio recolhível.</p>")
     lista_html = "".join(cartao_detalhado(e) for e in do_bairro) or \
         '<p class="limite-mapa">Nenhuma empresa neste bairro ainda. Faça o garimpo acima.</p>'
-    tela_visual = ('<section class="visual"><div class="lado-mapa"><h2>Mapa: ' +
+    barra_escolha = ('<form method="post" action="/enviar-crm" id="formEscolha">'
+                     '<p class="sub">Área de escolha: nada entra no CRM sozinho. '
+                     'Selecione só o cliente que vai para o CRM. '
+                     '<strong id="contadorEscolha">0 selecionados</strong></p>'
+                     '<button class="secundario" type="button" id="selecionarFiltrados">'
+                     'Selecionar todos os filtrados</button> '
+                     '<button type="submit">Enviar selecionados para o CRM</button>'
+                     + lista_html + "</form>")
+    tela_visual = ('<section class="visual"><div class="lado-empresas"><h2>Empresas do bairro (' +
+                   str(len(do_bairro)) + '), área de escolha</h2>' + barra_escolha +
+                   '</div><details class="lado-mapa" id="mapaApoio"><summary><strong>Ver mapa do bairro</strong> '
+                   '(apoio, fora do caminho principal): ' +
                    esc(", ".join(x for x in [bairro_foco, cidade_foco, estado_foco] if x) or "bairro") +
-                   "</h2>" + mapa_html + '</div><div class="lado-empresas"><h2>Empresas do bairro (' +
-                   str(len(do_bairro)) + '), lista simples igual à do Google</h2>' + lista_html + "</div></section>")
+                   "</summary>" + mapa_html + "</details></section>")
 
     colunas = "".join(
         '<section class="coluna" data-etapa="' + etapa + '"><h2>' + etapa +
@@ -2271,8 +2508,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                        "<p>Sem manual, em quatro passos curtos: <strong>1.</strong> estado, "
                        "<strong>2.</strong> cidade, <strong>3.</strong> bairro, o recorte do "
                        "garimpo, <strong>4.</strong> nicho, o que procurar. Preencha os quatro "
-                       "campos abaixo e aperte Garimpar: cada empresa encontrada já nasce no "
-                       "CRM, aqui mesmo. Ou abra a aba de bases oficiais e baixe postos, "
+                       "campos abaixo e aperte Garimpar: o resultado fica na área de escolha e "
+                       "você seleciona só quem vai para o CRM. Ou abra as bases oficiais e baixe postos, "
                        "escolas ou hospitais da sua cidade.</p></section>")
     from urllib.parse import urlencode
     filtro_qs = urlencode({k: v for k, v in
@@ -2345,8 +2582,17 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         contagens = ", ".join(g + ": " + str(resumo_bases[chave_setor].get(g, 0))
                               for g in setor["grupos"])
         itens_base = listar_base_oficial(con, chave_setor)[:60]
+        cnpjs_no_crm = {so_digitos(l["cnpj"]) for l in con.execute(
+            "SELECT cnpj FROM empresas WHERE no_crm = 1 AND cnpj IS NOT NULL")}
+        def caixa_base(i):
+            if so_digitos(i["cnpj"]) and so_digitos(i["cnpj"]) in cnpjs_no_crm:
+                return ('<label class="escolha"><input type="checkbox" checked disabled> '
+                        'Já está no CRM</label>')
+            return ('<label class="escolha"><input type="checkbox" class="caixa-base" '
+                    'name="base_selecionada" value="' + str(i["id"]) + '"> '
+                    'Selecionar para o CRM</label>')
         cartoes_base = "".join(
-            '<article class="empresa"><h3>' + esc(i["nome"]) +
+            '<article class="empresa">' + caixa_base(i) + '<h3>' + esc(i["nome"]) +
             '<span class="selo prova">' + esc(i["grupo"]) + "</span></h3>"
             '<div class="linha-local">' + esc(", ".join(x for x in
                 [i["endereco"], i["bairro"], i["cidade"], i["estado"]] if x)) + "</div>"
@@ -2357,9 +2603,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<span class="sinal pontos">Está na base oficial e não está no Google</span></div>'
             "<p>" + esc(i["detalhe"]) + " | Fonte: " + esc(i["fonte"]) +
             " (" + esc(i["fonte_data"]) + ")</p>"
-            '<form method="post" action="/base-entrar">'
-            '<input type="hidden" name="id" value="' + str(i["id"]) + '">'
-            '<button type="submit">Entrar no CRM</button></form></article>'
+            '</article>'
             for i in itens_base) or ('<p class="limite-mapa">Nada guardado ainda nesta lista. '
                                      'Baixe o recorte da sua cidade ou importe o arquivo fatiado.</p>')
         idade = idade_da_base(con, chave_setor)
@@ -2388,8 +2632,14 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<label>Cidade do recorte <input name="cidade"></label><br>'
             '<textarea name="conteudo" rows="5" style="width:100%" '
             'placeholder="Cole aqui o conteúdo do arquivo da fonte oficial"></textarea><br>'
-            '<button type="submit">Importar sem misturar</button></form></details>' +
-            cartoes_base + "</section>")
+            '<button type="submit">Importar sem misturar</button></form></details>'
+            '<form method="post" action="/base-enviar" class="form-base-escolha">'
+            '<p class="sub">Área de escolha desta lista: só o selecionado nasce no CRM. '
+            '<strong class="contador-base">0 selecionados</strong></p>'
+            '<button class="secundario" type="button" class="selecionar-base">'
+            'Selecionar todos os filtrados</button> '
+            '<button type="submit">Enviar selecionados para o CRM</button>'
+            + cartoes_base + "</form></section>")
     bases_html = ('<section class="painel"><h2>Bases oficiais, tudo separado</h2>'
                   "<p>Três listas separadas e nunca misturadas: postos pela ANP, escolas pelo "
                   "Inep e hospitais pelo CNES. A base nacional é grande demais para a página "
@@ -2437,7 +2687,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <ul>
 <li>Garimpo: estado, cidade, bairro e nicho são obrigatórios juntos. Um bairro por vez, pode enfileirar com vírgula.</li>
 <li>O robô roda deslogado, com limite por hora e parada no CAPTCHA. Ele nunca contorna bloqueio.</li>
-<li>Empresa encontrada nasce direto no funil. Planilha só pelo botão Baixar planilha, quando você quiser.</li>
+<li>Empresa encontrada fica na área de escolha: só o selecionado nasce no funil. Planilha só pelo botão Baixar planilha, quando você quiser.</li>
 <li>Mensagem preparada é só rascunho: revise antes de enviar. Nenhum disparo automático.</li>
 <li>Quem pediu para não ser abordado fica marcado e sai de qualquer abordagem.</li>
 <li>Faça cópia de segurança com um toque no botão acima e guarde o arquivo.</li>
@@ -2446,7 +2696,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. A empresa encontrada já nasce no funil, sem planilha no meio.">
+<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
 <meta name="theme-color" content="#0c0f14">
 <script>
 (function(){
@@ -2480,11 +2730,11 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .baixar-planilha{float:right;color:var(--suave);font-size:12px;border:1px solid var(--linha-forte);border-radius:8px;padding:6px 10px;text-decoration:none}
 .lotes{padding:4px 20px;color:var(--suave);font-size:13px}.lotes h2{font-size:14px;color:var(--texto)}
 .aviso{margin:12px 20px;padding:12px;background:var(--aviso-fundo);color:var(--texto);border:1px solid var(--linha);border-left:4px solid var(--destaque);border-radius:10px}
-.visual{display:flex;gap:14px;padding:16px 20px;align-items:flex-start}
-.lado-mapa{flex:1.1;position:sticky;top:12px}
+.visual{display:block;padding:16px 20px}
+.lado-mapa{margin-top:18px}
 .lado-empresas{flex:1;min-width:320px}
 .lado-mapa h2,.lado-empresas h2{font-size:16px;margin:0 0 10px}
-#mapa{width:100%;height:520px;border:2px solid var(--linha-forte);box-shadow:var(--sombra);border-radius:12px;background:var(--campo)}
+#mapa{width:100%;height:300px;border:2px solid var(--linha-forte);box-shadow:var(--sombra);border-radius:12px;background:var(--campo)}
 .limite-mapa{color:var(--suave);font-size:12px;line-height:1.5}
 .empresa{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-bottom:12px;cursor:pointer}
 .empresa.destacada{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
@@ -2561,13 +2811,17 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
 <p class="sub"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></p>
-<p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p><p class="sub"><strong>Seus dados ficam só com você</strong>, neste computador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p></header>
+<p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. O resultado fica na área de escolha: você seleciona só o cliente que vai para o CRM, sem lista enorme automática e sem planilha no meio.</p><p class="sub"><strong>Seus dados ficam só com você</strong>, neste computador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p></header>
 """ + aviso_html + """
 <p class="sub" style="padding:10px 20px 0">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
 <form class="garimpo" method="post" action="/garimpar">
-<label>1. Estado (obrigatório)<input name="estado" placeholder="exemplo: MG" required></label>
-<label>2. Cidade (obrigatória)<input name="cidade" placeholder="exemplo: Belo Horizonte" required></label>
-<label>3. Bairro, o recorte do garimpo (obrigatório, pode enfileirar com vírgula)<input name="bairro" placeholder="exemplo: Savassi, Lourdes" required></label>
+<label>Tem o CEP? Digite e preenche estado, cidade e bairro<input id="cepLugar" name="cep_lugar" inputmode="numeric" placeholder="exemplo: 30140-071" autocomplete="off"></label>
+<label>1. Estado (obrigatório)<select id="estado" name="estado" required><option value="">Escolha o estado</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
+<label>2. Cidade (obrigatória)<input id="cidade" name="cidade" list="listaCidades" placeholder="escolha o estado primeiro" autocomplete="off" disabled required></label>
+<label>3. Bairro, o recorte do garimpo (obrigatório, pode enfileirar com vírgula)<input id="bairro" name="bairro" list="listaBairros" placeholder="escolha a cidade primeiro" autocomplete="off" disabled required></label>
+<datalist id="listaCidades"></datalist>
+<datalist id="listaBairros"></datalist>
+<p class="sub" id="lugarRecado" aria-live="polite">Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem. Cidades pelo IBGE, bairros pelo OpenStreetMap, CEP pelo ViaCEP. Bairro fora da lista: escreva no campo.</p>
 <label>4. Nicho, o que procurar no bairro (obrigatório)<input name="nicho" placeholder="exemplo: gráfica" required></label>
 <label>O que você quer vender<input name="oferta" placeholder="site e marketing para clínicas"></label>
 <label>Modo<select name="modo"><option value="detalhado">Detalhado: abre cada ficha, pega telefone e site</option><option value="rapido">Rápido: só a lista, sem abrir ficha</option></select></label>
@@ -2598,13 +2852,237 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <main class="funil" id="funil">""" + colunas + """</main>
 """ + fora_html + agenda_html + relatorio_html + bases_html + ferramentas_html + lotes_html + """
 <script>
+
+/* Escolha em cascata: estado, cidades dele pelo IBGE, bairros dela pelo
+   OpenStreetMap, campo livre de bairro sempre. CEP pelo ViaCEP preenche
+   estado, cidade e bairro sozinho e confere o lugar. */
+var cidadesDoEstado = [], cidadeEscolhida = "", bairrosDaCidade = [];
+function normalizarLugar(t){ return String(t||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim(); }
+function lugarRecado(texto){ var r=document.getElementById("lugarRecado"); if(r) r.textContent=texto; }
+function encherLista(id, valores){
+  var lista=document.getElementById(id); if(!lista) return;
+  lista.innerHTML=valores.map(function(v){
+    return '<option value="'+String(v).replace(/"/g,"&quot;")+'"></option>'; }).join("");
+}
+function guardaLocal(chave, valor){
+  try{ if(valor===undefined) return JSON.parse(localStorage.getItem(chave)||"null");
+       localStorage.setItem(chave, JSON.stringify(valor)); }catch(err){ return null; }
+}
+function carregarCidades(uf, manterCidade, depois){
+  var campoCidade=document.getElementById("cidade");
+  var campoBairro=document.getElementById("bairro");
+  if(!uf){ cidadesDoEstado=[]; encherLista("listaCidades",[]); return; }
+  var guardadas=guardaLocal("mapro-cidades-"+uf);
+  function aplicar(cidades, daGuarda){
+    cidadesDoEstado=cidades;
+    encherLista("listaCidades", cidades.map(function(c){ return c.nome; }));
+    campoCidade.disabled=false;
+    campoCidade.placeholder="digite e escolha a cidade de "+uf;
+    lugarRecado(cidades.length+" cidades de "+uf+" pelo IBGE"+(daGuarda?", guardadas neste navegador":"")+". Escolha a cidade e os bairros dela aparecem.");
+    if(manterCidade){ campoCidade.value=manterCidade; cidadeEscolhida=manterCidade; }
+    if(depois) depois();
+  }
+  if(guardadas && guardadas.length){ aplicar(guardadas, true); return; }
+  campoCidade.disabled=true; campoCidade.placeholder="buscando cidades de "+uf+"...";
+  lugarRecado("Buscando as cidades de "+uf+" no IBGE...");
+  fetch("https://servicodados.ibge.gov.br/api/v1/localidades/estados/"+uf+"/municipios?orderBy=nome")
+    .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+    .then(function(dados){
+      var cidades=(dados||[]).filter(function(x){ return x && x.nome; })
+        .map(function(x){ return {id:x.id, nome:x.nome}; });
+      guardaLocal("mapro-cidades-"+uf, cidades);
+      aplicar(cidades, false);
+    })
+    .catch(function(){
+      cidadesDoEstado=[]; encherLista("listaCidades",[]);
+      campoCidade.disabled=false; campoCidade.placeholder="digite a cidade";
+      lugarRecado("Não deu para buscar as cidades no IBGE agora. Digite a cidade, nada foi inventado.");
+      if(depois) depois();
+    });
+}
+function carregarBairros(manterBairro){
+  var uf=document.getElementById("estado").value;
+  var cidade=document.getElementById("cidade").value.trim();
+  var campoBairro=document.getElementById("bairro");
+  if(!cidade){ bairrosDaCidade=[]; encherLista("listaBairros",[]); return; }
+  var chave="mapro-bairros-"+uf+"-"+normalizarLugar(cidade);
+  var guardados=guardaLocal(chave);
+  function aplicar(bairros, daGuarda){
+    bairrosDaCidade=bairros; encherLista("listaBairros", bairros);
+    campoBairro.disabled=false;
+    campoBairro.placeholder=bairros.length ? "digite e escolha o bairro, ou escreva o seu" : "escreva o bairro";
+    lugarRecado(bairros.length
+      ? bairros.length+" bairros conhecidos de "+cidade+" pelo OpenStreetMap"+(daGuarda?", guardados neste navegador":"")+". Bairro fora da lista: escreva no campo, sem travar."
+      : "Nenhum bairro conhecido de "+cidade+" na fonte aberta. Escreva o bairro no campo, sem travar.");
+    if(manterBairro) campoBairro.value=manterBairro;
+  }
+  if(guardados && guardados.length){ aplicar(guardados, true); return; }
+  campoBairro.disabled=true; campoBairro.placeholder="buscando bairros de "+cidade+"...";
+  lugarRecado("Buscando os bairros de "+cidade+"...");
+  var consulta='[out:json][timeout:25];area["name"="'+cidade.replace(/"/g,"")+'"]["admin_level"="8"]->.a;'
+    +'(node["place"~"suburb|neighbourhood"](area.a);way["place"~"suburb|neighbourhood"](area.a);'
+    +'relation["place"~"suburb|neighbourhood"](area.a););out tags;';
+  fetch("https://overpass-api.de/api/interpreter", {method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"data="+encodeURIComponent(consulta)})
+    .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+    .then(function(dados){
+      var vistos={}, bairros=[];
+      (dados.elements||[]).forEach(function(item){
+        var nome=item.tags && item.tags.name;
+        if(nome && !vistos[nome]){ vistos[nome]=true; bairros.push(nome); }
+      });
+      bairros.sort(function(a,b){ return a.localeCompare(b,"pt-BR"); });
+      guardaLocal(chave, bairros);
+      aplicar(bairros, false);
+    })
+    .catch(function(){
+      bairrosDaCidade=[]; encherLista("listaBairros",[]);
+      campoBairro.disabled=false; campoBairro.placeholder="escreva o bairro";
+      lugarRecado("Não deu para buscar os bairros agora. Escreva o bairro no campo, nada foi inventado.");
+      if(manterBairro) campoBairro.value=manterBairro;
+    });
+}
+function cidadeDaLista(valor){
+  var achada=null;
+  cidadesDoEstado.forEach(function(c){
+    if(normalizarLugar(c.nome)===normalizarLugar(valor)) achada=c.nome; });
+  return achada;
+}
+function sincronizarCascata(estado, cidade, bairro){
+  var campoEstado=document.getElementById("estado");
+  var campoCidade=document.getElementById("cidade");
+  var campoBairro=document.getElementById("bairro");
+  if(!campoEstado) return;
+  campoEstado.value=estado||""; campoCidade.value=cidade||""; campoBairro.value=bairro||"";
+  cidadeEscolhida=cidade||"";
+  campoCidade.disabled=!estado; campoBairro.disabled=!cidade;
+  if(estado) carregarCidades(estado, cidade, function(){ if(cidade) carregarBairros(bairro); });
+}
+function zerarCascata(){
+  cidadeEscolhida=""; cidadesDoEstado=[]; bairrosDaCidade=[];
+  encherLista("listaCidades",[]); encherLista("listaBairros",[]);
+  var campoCidade=document.getElementById("cidade");
+  var campoBairro=document.getElementById("bairro");
+  if(campoCidade){ campoCidade.disabled=true; campoCidade.placeholder="escolha o estado primeiro"; }
+  if(campoBairro){ campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro"; }
+  var cep=document.getElementById("cepLugar"); if(cep) cep.value="";
+  lugarRecado("Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem.");
+}
+function preencherPorCep(cep){
+  var digitos=String(cep||"").replace(/\\D/g,"");
+  if(digitos.length!==8) return;
+  lugarRecado("Conferindo o CEP "+digitos.slice(0,5)+"-"+digitos.slice(5)+"...");
+  fetch("https://viacep.com.br/ws/"+digitos+"/json/")
+    .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+    .then(function(d){
+      if(!d || d.erro) throw new Error("nao-achado");
+      var uf=String(d.uf||"").toUpperCase(), cidade=d.localidade||"", bairro=d.bairro||"";
+      document.getElementById("estado").value=uf;
+      carregarCidades(uf, cidade, function(){
+        document.getElementById("cidade").value=cidade; cidadeEscolhida=cidade;
+        carregarBairros(bairro);
+        document.getElementById("bairro").value=bairro;
+        lugarRecado("CEP conferido: "+(d.logradouro||"")+", bairro "+bairro+", "+cidade+", "+uf+". Estado, cidade e bairro preenchidos pelo CEP.");
+      });
+    })
+    .catch(function(erro){
+      lugarRecado(erro.message==="nao-achado"
+        ? "CEP não achado. Lugar não conferido, confira o número ou escolha estado, cidade e bairro na mão."
+        : "Não deu para conferir o CEP agora. Lugar não conferido, nada foi inventado.");
+    });
+}
+function iniciarCascataLugares(){
+  var campoEstado=document.getElementById("estado");
+  var campoCidade=document.getElementById("cidade");
+  var campoBairro=document.getElementById("bairro");
+  var campoCep=document.getElementById("cepLugar");
+  if(!campoEstado || !campoCidade || !campoBairro) return;
+  campoEstado.addEventListener("change", function(){
+    campoCidade.value=""; campoBairro.value=""; cidadeEscolhida="";
+    encherLista("listaBairros",[]); bairrosDaCidade=[];
+    campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro";
+    if(campoEstado.value) carregarCidades(campoEstado.value, "", null);
+    else zerarCascata();
+  });
+  function aoEscolherCidade(){
+    var valor=campoCidade.value.trim();
+    if(normalizarLugar(valor)!==normalizarLugar(cidadeEscolhida)){
+      campoBairro.value=""; encherLista("listaBairros",[]); bairrosDaCidade=[];
+    }
+    var daLista=cidadeDaLista(valor);
+    if(daLista){
+      campoCidade.value=daLista; cidadeEscolhida=daLista;
+      carregarBairros("");
+    } else if(valor && !cidadesDoEstado.length){
+      cidadeEscolhida=valor; carregarBairros("");
+    }
+  }
+  campoCidade.addEventListener("change", aoEscolherCidade);
+  campoCidade.addEventListener("input", function(){
+    if(cidadeDaLista(campoCidade.value.trim())) aoEscolherCidade();
+    else if(normalizarLugar(campoCidade.value)!==normalizarLugar(cidadeEscolhida)){
+      campoBairro.value=""; cidadeEscolhida="";
+    }
+  });
+  if(campoCep) campoCep.addEventListener("input", function(){
+    var d=campoCep.value.replace(/\\D/g,"").slice(0,8);
+    campoCep.value=d.length>5 ? d.slice(0,5)+"-"+d.slice(5) : d;
+    if(d.length===8) preencherPorCep(d);
+  });
+}
+iniciarCascataLugares();
+
+(function(){
+  var apoio = document.getElementById('mapaApoio');
+  if(apoio) apoio.addEventListener('toggle', function(){
+    var mapa = document.getElementById('mapa');
+    if(apoio.open && mapa && mapa.dataset.src) mapa.src = mapa.dataset.src;
+  });
+})();
+
+(function(){
+  function ligar(formId, classe, contadorId){
+    var form=document.getElementById(formId); if(!form) return;
+    var contador=document.getElementById(contadorId);
+    function atualizar(){
+      var n=form.querySelectorAll('.'+classe+':checked').length;
+      if(contador) contador.textContent=n+(n===1?' selecionado':' selecionados');
+    }
+    form.addEventListener('change', atualizar);
+    var botao=document.getElementById('selecionarFiltrados');
+    if(botao) botao.addEventListener('click', function(){
+      form.querySelectorAll('.'+classe).forEach(function(c){ c.checked=true; });
+      atualizar();
+    });
+    atualizar();
+  }
+  ligar('formEscolha','caixa-escolha','contadorEscolha');
+  document.querySelectorAll('.form-base-escolha').forEach(function(form){
+    var contador=form.querySelector('.contador-base');
+    function atualizar(){
+      var n=form.querySelectorAll('.caixa-base:checked').length;
+      if(contador) contador.textContent=n+(n===1?' selecionado':' selecionados');
+    }
+    form.addEventListener('change', atualizar);
+    var botao=form.querySelector('.selecionar-base');
+    if(botao) botao.addEventListener('click', function(){
+      form.querySelectorAll('.caixa-base').forEach(function(c){ c.checked=true; });
+      atualizar();
+    });
+    atualizar();
+  });
+})();
+
 function mascararCnpj(v){var d=v.replace(/\\D/g,"").slice(0,14);var s=d.slice(0,2);if(d.length>2)s+="."+d.slice(2,5);if(d.length>5)s+="."+d.slice(5,8);if(d.length>8)s+="/"+d.slice(8,12);if(d.length>12)s+="-"+d.slice(12,14);return s;}
 function apontarMapa(cartao, ev){
   if(ev && ev.target.closest('a,summary,input,button,select,textarea,label,details')) return;
   document.querySelectorAll('.empresa.destacada').forEach(function(c){ c.classList.remove('destacada'); });
   cartao.classList.add('destacada');
   var mapa = document.getElementById('mapa');
-  if(mapa && cartao.dataset.mapa){ mapa.src = cartao.dataset.mapa; }
+  var apoio = document.getElementById('mapaApoio');
+  if(mapa && cartao.dataset.mapa){ mapa.dataset.src = cartao.dataset.mapa;
+    if(apoio && apoio.open) mapa.src = cartao.dataset.mapa; }
 }
 function aplicarTema(tema, guardar){
   document.documentElement.setAttribute('data-tema', tema);
@@ -2798,7 +3276,7 @@ class Manipulador(BaseHTTPRequestHandler):
                                            modo=campo("modo") or "detalhado")
                 aviso = "Garimpo pronto, bairro por bairro: " + " | ".join(
                     r["bairro"] + ": " + str(r["coletadas"]) + " coletadas, " +
-                    str(r["novas_no_funil"]) + " novas no funil, " +
+                    str(r["novas_no_funil"]) + " novas na área de escolha, " +
                     str(r["ja_existiam"]) + " já existiam e não duplicaram"
                     for r in resumos) + "."
             except (ColetorIndisponivel, BloqueioDetectado, ValueError) as erro:
@@ -2828,7 +3306,7 @@ class Manipulador(BaseHTTPRequestHandler):
                 resumo = importar_planilha(con, campo("conteudo"), campo("estado"),
                                            campo("cidade"), campo("bairro"),
                                            campo("nicho"), campo("oferta"))
-                aviso = ("Importação pronta: " + str(resumo["novas"]) + " novas no funil, " +
+                aviso = ("Importação pronta: " + str(resumo["novas"]) + " novas na área de escolha, " +
                          str(resumo["repetidas"]) + " repetidas sem duplicar, " +
                          str(resumo["ignoradas"]) + " ignoradas sem nome.")
             except ValueError as erro:
@@ -2862,6 +3340,21 @@ class Manipulador(BaseHTTPRequestHandler):
                          " guardadas, " + str(resumo["novas"]) + " novas.")
             except ValueError as erro:
                 aviso = str(erro)
+        elif self.path == "/enviar-crm":
+            resumo = enviar_selecionadas_crm(con, dados.get("selecionada") or [])
+            aviso = (str(resumo["enviadas"]) + " selecionados entraram no CRM. " +
+                     str(resumo["ja_estavam"]) + " já estavam e não duplicaram.")
+        elif self.path == "/base-enviar":
+            enviadas = ja_estavam = 0
+            for item_id in dados.get("base_selecionada") or []:
+                try:
+                    _, criado = entrar_base_no_crm(con, int(item_id))
+                    if criado: enviadas += 1
+                    else: ja_estavam += 1
+                except ValueError:
+                    pass
+            aviso = (str(enviadas) + " selecionados da base oficial entraram no CRM. " +
+                     str(ja_estavam) + " já estavam e não duplicaram.")
         elif self.path == "/base-entrar":
             try:
                 _, criado = entrar_base_no_crm(con, int(campo("id")))
@@ -2899,7 +3392,7 @@ class Manipulador(BaseHTTPRequestHandler):
         elif self.path == "/prova":
             resumo = carregar_prova(con)
             aviso = ("Empresas de prova carregadas, marcadas como prova: " +
-                     str(resumo["novas_no_funil"]) + " novas no funil.")
+                     str(resumo["novas_no_funil"]) + " novas na área de escolha. Selecione quem vai para o CRM.")
         elif self.path == "/limpar":
             limpar_tudo(con)
             aviso = "Tudo limpo. O MAPro voltou ao zerado."

@@ -114,7 +114,7 @@ def main():
     historico = [l["texto"] for l in con.execute(
         "SELECT texto FROM historico WHERE empresa_id = ? ORDER BY id", (pior["id"],))]
     conferir("historico registra entrada, repeticao e mudancas",
-             any("Entrou automática" in t for t in historico)
+             any("Entrou na área de escolha" in t for t in historico)
              and any("Não duplicou" in t for t in historico)
              and any("para Abordado" in t for t in historico), historico)
 
@@ -377,6 +377,7 @@ def main():
     hoje = date.today()
     gleads.definir_retorno(con, pior["id"], "Ligar de volta", (hoje - timedelta(days=1)).isoformat())
     gleads.definir_retorno(con, so_rede["id"], "Mandar proposta revisada", hoje.isoformat())
+    gleads.enviar_selecionadas_crm(con, [pior["id"], so_rede["id"]])
     agenda = gleads.agenda_retornos(con, hoje=hoje)
     conferir("agenda separa atrasadas e hoje com aviso na tela",
              [e["id"] for e in agenda["atrasadas"]] == [pior["id"]]
@@ -417,6 +418,7 @@ def main():
 
     gleads.mudar_etapa(con, importada["id"], "Cliente")
     gleads.mudar_etapa(con, so_rede["id"], "Respondeu")
+    gleads.enviar_selecionadas_crm(con, [l["id"] for l in con.execute("SELECT id FROM empresas")])
     rel = gleads.relatorio(con)
     conferir("relatorio simples contado do banco",
              rel["total"] >= 10 and rel["sem_site"] >= 3 and rel["abordadas"] >= 3
@@ -498,7 +500,8 @@ def main():
              "var EMPRESAS = []" in pagina_github
              and 'id="carregarProva"' in pagina_github
              and 'id="limparTudo"' in pagina_github
-             and 'value="MG"' not in pagina_github
+             and 'value="MG" selected' not in pagina_github
+             and '<option value="">Escolha o estado</option>' in pagina_github
              and "Funciona melhor no computador" in pagina_github
              and "Carregar empresas de prova" in pagina_completa
              and "Limpar tudo" in pagina_completa)
@@ -511,7 +514,7 @@ def main():
     conferir("cartoes simples igual ao Google no aplicativo local",
              all(x in pagina_completa for x in
                  ("☎ Ligar", "➤ Rotas", "Sem site", "Ver tudo",
-                  "nota-discreta", "lista simples igual à do Google")))
+                  "nota-discreta", "área de escolha", "Enviar selecionados para o CRM")))
     conferir("ver tudo guarda o restante sem perder nada",
              all(x in pagina_github for x in
                  ("Mensagem preparada, revisar antes de enviar", "Histórico",
@@ -578,6 +581,7 @@ def main():
              gleads.filtrar_funil(con, porte_filtro="mei"))
              and not any(e["id"] == alvo["id"] for e in
                          gleads.filtrar_funil(con, porte_filtro="empresa")))
+    gleads.enviar_selecionadas_crm(con, [alvo["id"]])
     conferir("relatorio separa MEI e empresa",
              gleads.relatorio(con)["mei"] >= 1)
     pagina_cnpj = gleads.pagina(con, "MG", "Belo Horizonte", alvo["bairro"],
@@ -747,7 +751,7 @@ def main():
     conferir("aba de bases no aplicativo local com tres listas separadas",
              all(x in pagina_bases for x in (
                  "Bases oficiais, tudo separado", "Postos de gasolina", "Escolas",
-                 "Hospitais", "Bandeira branca", "Entrar no CRM",
+                 "Hospitais", "Bandeira branca", "Enviar selecionados para o CRM",
                  "Está na base oficial e não está no Google")))
     pagina_github_bases = (Path(__file__).parent / "docs" / "index.html").read_text(
         encoding="utf-8")
@@ -755,7 +759,7 @@ def main():
              all(x in pagina_github_bases for x in (
                  "Bases oficiais", "mapro-bases-oficiais", "importarBaseOficial",
                  "entrarBaseNoCrm", "Bandeira branca", "Pública municipal",
-                 "Filantrópico", "Importar sem misturar", "Entrar no CRM")))
+                 "Filantrópico", "Importar sem misturar", "Enviar selecionados para o CRM")))
     try:
         gleads.baixar_base_oficial(con, "escolas", "MG", "Belo Horizonte",
                                    baixar=lambda url: (_ for _ in ()).throw(OSError("sem rede")))
@@ -822,6 +826,123 @@ def main():
     conferir("aplicativo zerado guia o primeiro uso",
              "Primeiro uso em um minuto" in gleads.pagina(con_zerado))
     con_zerado.close()
+
+
+
+    # Escolha em cascata: estado, cidades dele, bairros dela, CEP confere
+    conferir("27 estados na lista", len(gleads.ESTADOS_BRASIL) == 27
+             and ("MG", "Minas Gerais") in gleads.ESTADOS_BRASIL)
+    conferir("url das cidades do estado no IBGE",
+             gleads.url_cidades_ibge("mg").endswith("/estados/MG/municipios?orderBy=nome"))
+    cidades = gleads.normalizar_cidades_ibge(
+        [{"id": 3106200, "nome": "Belo Horizonte"}, {"id": 1, "nome": "Abadia dos Dourados"}])
+    conferir("cidades do IBGE normalizadas em ordem",
+             [c["nome"] for c in cidades] == ["Abadia dos Dourados", "Belo Horizonte"], cidades)
+    bairros = gleads.normalizar_bairros_osm({"elements": [
+        {"tags": {"name": "Savassi"}}, {"tags": {"name": "Centro"}},
+        {"tags": {"name": "Savassi"}}, {"tags": {}}]})
+    conferir("bairros conhecidos sem repetir", bairros == ["Centro", "Savassi"], bairros)
+    conferir("consulta de bairros da cidade",
+             "Belo Horizonte" in gleads.consulta_bairros_osm("Belo Horizonte", "MG"))
+    pagina_cascata = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    tela_local_cascata = gleads.pagina(con)
+    conferir("cascata na pagina e no local: estado, cidade, bairro e CEP",
+             all(x in pagina_cascata and x in tela_local_cascata for x in (
+                 "listaCidades", "listaBairros", "cepLugar", "iniciarCascataLugares",
+                 "escolha o estado primeiro", "escolha a cidade primeiro",
+                 "MG | Minas Gerais", "Cidades pelo IBGE")))
+    conferir("trocar estado limpa cidade e bairro, trocar cidade limpa bairro",
+             'campoCidade.value=""; campoBairro.value=""' in pagina_cascata
+             and 'campoBairro.value=""; encherLista("listaBairros",[])' in pagina_cascata)
+    conferir("bairro fora da lista continua campo livre",
+             "Bairro fora da lista: escreva no campo" in pagina_cascata
+             and "sem travar" in pagina_cascata)
+    conferir("carregando e erro declarados sem inventar lista",
+             "Buscando as cidades de" in pagina_cascata
+             and "Não deu para buscar as cidades no IBGE agora" in pagina_cascata
+             and "mapro-cidades-" in pagina_cascata
+             and "mapro-bairros-" in pagina_cascata)
+    # CEP como chave de conferencia do lugar
+    lugar = gleads.normalizar_cep({"cep": "30140-071", "logradouro": "Rua dos Aimorés",
+        "bairro": "Boa Viagem", "localidade": "Belo Horizonte", "uf": "MG", "ibge": "3106200"})
+    conferir("CEP devolve rua, bairro, cidade e estado",
+             lugar["rua"] == "Rua dos Aimorés" and lugar["bairro"] == "Boa Viagem"
+             and lugar["cidade"] == "Belo Horizonte" and lugar["estado"] == "MG", lugar)
+    conferir("CEP nao achado nao inventa lugar",
+             gleads.normalizar_cep({"erro": "true"}) is None)
+    conferencia = gleads.conferir_lugar_por_cep("Funcionários", lugar)
+    conferir("bairro divergente: dois rotulados, trabalho pelo CEP",
+             conferencia["divergencia"] and conferencia["bairro_receita"] == "Funcionários"
+             and conferencia["bairro_cep"] == "Boa Viagem"
+             and conferencia["bairro_trabalho"] == "Boa Viagem", conferencia)
+    sem_cep = gleads.conferir_lugar_por_cep("Savassi", None)
+    conferir("sem CEP, lugar nao conferido e bairro nao muda",
+             not sem_cep["conferido"] and sem_cep["bairro_trabalho"] == "Savassi")
+    cep_falso = json.dumps({"cep": "30140-071", "logradouro": "Rua dos Aimorés",
+        "bairro": "Boa Viagem", "localidade": "Belo Horizonte", "uf": "MG"}).encode()
+    id_cep, _ = gleads.entrar_no_funil(
+        con, {"nome": "Loja CEP", "telefone": "(31) 97654-0009", "site": "",
+              "endereco": "Rua dos Aimorés, 100", "categoria": "Loja"},
+        "MG", "Belo Horizonte", "Funcionários", "loja", "site")
+    con.execute("UPDATE empresas SET receita_dados = ? WHERE id = ?",
+                (json.dumps({"bairro_oficial": "Funcionários",
+                             "cep_oficial": "30140-071"}), id_cep))
+    con.commit()
+    guardada = gleads.guardar_conferencia_cep(con, id_cep, baixar=lambda url: cep_falso)
+    linha_cep = dict(con.execute("SELECT * FROM empresas WHERE id = ?", (id_cep,)).fetchone())
+    conferir("conferencia por CEP guarda os dois bairros e muda o de trabalho",
+             guardada["divergencia"] and linha_cep["bairro"] == "Boa Viagem"
+             and linha_cep["lugar_conferido"] == 1
+             and "Funcionários" in linha_cep["lugar_dados"], linha_cep.get("lugar_dados"))
+    conferir("divergencia de bairro aparece nos sinais sem apagar a Receita",
+             any("bairro diferente: Receita Funcionários, CEP Boa Viagem" in s
+                 for s in gleads.divergencias_fontes(linha_cep)),
+             gleads.divergencias_fontes(linha_cep))
+    conferir("CEP digitado preenche estado, cidade e bairro na cascata",
+             "preencherPorCep" in pagina_cascata
+             and "Estado, cidade e bairro preenchidos pelo CEP" in pagina_cascata
+             and "CEP não achado. Lugar não conferido" in pagina_cascata
+             and "conferirCepEmpresa" in pagina_cascata
+             and "Bairro pelo CEP" in pagina_cascata
+             and "lugar não conferido pelo CEP" in pagina_cascata)
+
+
+
+    conferir("mapa rebaixado: empresas primeiro, apoio recolhivel menor",
+             pagina_cascata.index('id="empresas"') < pagina_cascata.index('id="mapaApoio"')
+             and "Ver mapa do bairro" in pagina_cascata
+             and "fora do caminho principal" in pagina_cascata
+             and "height:300px" in pagina_cascata
+             and "definirMapa" in pagina_cascata
+             and tela_local_cascata.index("Empresas do bairro") < tela_local_cascata.index('id="mapaApoio"')
+             and "Ver mapa do bairro" in tela_local_cascata)
+
+
+    # Selecao manual: so o selecionado nasce no CRM, nunca automatico
+    con_escolha = gleads.conectar(Path(tempfile.mkdtemp()) / "escolha.db")
+    gleads.carregar_prova(con_escolha)
+    conferir("garimpo e prova ficam na area de escolha, funil vazio",
+             con_escolha.execute("SELECT COUNT(*) c FROM empresas WHERE no_crm = 1").fetchone()["c"] == 0
+             and gleads.relatorio(con_escolha)["total"] == 0)
+    ids_escolha = [l["id"] for l in con_escolha.execute("SELECT id FROM empresas ORDER BY id LIMIT 2")]
+    envio = gleads.enviar_selecionadas_crm(con_escolha, ids_escolha)
+    envio2 = gleads.enviar_selecionadas_crm(con_escolha, ids_escolha)
+    conferir("so o selecionado entra no CRM e nao duplica",
+             envio == {"enviadas": 2, "ja_estavam": 0}
+             and envio2 == {"enviadas": 0, "ja_estavam": 2}
+             and gleads.relatorio(con_escolha)["total"] == 2, (envio, envio2))
+    tela_escolha = gleads.pagina(con_escolha)
+    conferir("area de escolha com caixa, contador e botoes no local",
+             all(x in tela_escolha for x in (
+                 "Área de escolha", "caixa-escolha", "contadorEscolha",
+                 "Selecionar todos os filtrados", "Enviar selecionados para o CRM")))
+    pagina_escolha = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    conferir("area de escolha com caixa, contador e botoes na pagina",
+             all(x in pagina_escolha for x in (
+                 "Área de escolha", "data-escolha", "contadorEscolha",
+                 "Selecionar todos os filtrados", "Enviar selecionados para o CRM",
+                 "Já está no CRM", "data-base-escolha", "enviarSelecionadasParaCrm")))
+    con_escolha.close()
 
 
     # Persistencia: guardar, recarregar e conferir que voltou igual

@@ -1,6 +1,6 @@
 # MAPro
 
-Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: a empresa encontrada já nasce no funil da ferramenta.
+Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: o resultado fica na área de escolha e só o selecionado nasce no funil da ferramenta.
 
 [![Usar agora](https://img.shields.io/badge/Usar%20agora-abrir%20o%20MAPro-2ea44f?style=for-the-badge)](https://gazzire.github.io/MAPro/)
 
@@ -39,6 +39,23 @@ informação. Sem estado, cidade e bairro preenchidos, o garimpo não começa.
 Para varrer vários bairros da mesma cidade, separe por vírgula no campo do
 bairro, por exemplo: Savassi, Lourdes, Centro. Ela varre um depois do outro
 e cada lote entra no funil marcado com seu bairro.
+
+A escolha é em cascata: colocou o estado, aparecem as cidades dele pelo
+IBGE; escolheu a cidade, aparecem os bairros conhecidos dela pelo
+OpenStreetMap, com campo livre para bairro fora da lista, sem travar.
+Trocar o estado limpa cidade e bairro, trocar a cidade limpa o bairro.
+As listas ficam guardadas no navegador para não buscar toda hora.
+
+Tem o CEP? Digite e estado, cidade e bairro preenchem sozinhos pelo
+ViaCEP. O CEP também confere o lugar da empresa: na Receita existe bairro
+com nome errado, então quando o bairro da Receita diverge do bairro do
+CEP, o cartão mostra os dois com rótulo e trabalha com o bairro do CEP,
+sem apagar o da Receita. Empresa sem CEP ou CEP não achado fica marcada
+lugar não conferido.
+
+A lista de empresas, os cartões e o CRM mandam na tela. O mapa é apoio
+menor e recolhível, fora do caminho principal, e só carrega quando a
+pessoa abre o apoio. O contorno do bairro continua lá para quem quiser.
 
 A busca no Google Maps é montada assim: nicho, bairro, cidade e estado.
 Exemplo: clínica odontológica Savassi Belo Horizonte MG.
@@ -315,7 +332,7 @@ A aba **Bases oficiais** traz três listas separadas e nunca misturadas, cada um
 
 A base nacional é grande demais para a página do GitHub. O desenho é simples: o aplicativo local baixa a fonte oficial, fatia por estado e cidade e guarda local, só com você. A página do GitHub importa o arquivo fatiado que a pessoa baixar e trabalha igual, com instrução curta dentro da aba.
 
-Item de base oficial entra no CRM próprio com um toque, nasce no funil com fonte rotulada, Google de um lado e Receita do outro quando consultar o CNPJ, sinais de Instagram, WhatsApp, site e pontuação na frente, e marca de **está na base oficial e não está no Google** quando não há ficha ligada. MEI continua separado de empresa e só entra ativa.
+Item de base oficial selecionado entra no CRM próprio, nasce no funil com fonte rotulada, Google de um lado e Receita do outro quando consultar o CNPJ, sinais de Instagram, WhatsApp, site e pontuação na frente, e marca de **está na base oficial e não está no Google** quando não há ficha ligada. MEI continua separado de empresa e só entra ativa.
 
 Fontes: [ANP, revendedores de combustíveis](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos), [Inep, Catálogo de Escolas](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas) e [CNES, dados abertos do SUS](https://dadosabertos.saude.gov.br/dataset?tags=CNES). Se uma fonte não responder, o MAPro declara o limite e o caminho de importação do arquivo continua funcionando.
 
