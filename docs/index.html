@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
+<meta name="description" content="MAPro: Web Scraping no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
 <meta name="theme-color" content="#0c0f14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -61,7 +61,7 @@
   form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
   form.garimpo input,form.garimpo select{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
   form.garimpo input::placeholder{color:var(--placeholder);font-style:italic}
-  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--fundo);padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)}
   #recado{font-size:15px}
   #recado.erro{color:var(--vermelho)}
   #recado.ok{color:var(--verde)}
@@ -145,7 +145,7 @@
   .botao.forte.apagado{background:var(--painel2);color:var(--suave);border-color:var(--linha-forte)}
   @media (max-width:900px){
     header{padding:24px 18px 14px} header h1{font-size:40px}
-    main{padding:4px 18px 44px}
+    main{padding:4px 18px 130px}
     .ferramentas,.filtros{grid-template-columns:1fr}
     form.garimpo{grid-template-columns:1fr 1fr}
     .visual{grid-template-columns:1fr;gap:24px}
@@ -181,7 +181,7 @@
       flex-direction:column;flex-wrap:nowrap;gap:4px;background:none;border:none;z-index:31}
     .abas button{text-align:left;padding:12px 14px;font-size:17px;border-bottom:none;border-left:3px solid transparent;border-radius:10px}
     .abas button.ativa{border-left-color:var(--destaque);border-bottom:none;border-radius:10px}
-    main{max-width:1180px;margin:0 auto;padding:28px 40px 56px}
+    main{max-width:1180px;margin:0 auto;padding:28px 40px 130px} form.garimpo .acoes{left:248px;padding-left:40px;padding-right:40px}
     footer{margin-left:0;max-width:1180px;padding-left:40px}
     .aviso-simples{margin-top:4px}
   }
@@ -208,7 +208,7 @@
   <p class="aviso-simples">Melhor no computador.</p>
 
   <nav class="abas" id="abas" role="tablist" aria-label="Abas do MAPro">
-    <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Garimpo</button>
+    <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Web Scraping</button>
     <button type="button" data-ir="mapa" role="tab" aria-selected="false">Empresas</button>
     <button type="button" data-ir="crm" role="tab" aria-selected="false">CRM</button>
     <button type="button" data-ir="bases" role="tab" aria-selected="false">Bases oficiais</button>
@@ -217,7 +217,7 @@
     <button type="button" data-ir="ferramentas" role="tab" aria-selected="false">Ferramentas</button>
   </nav>
   <section class="cartao" data-aba="garimpo">
-    <h2>Garimpo</h2>
+    <h2>Web Scraping</h2>
     <p class="sub" id="primeiroUso">Estado, cidade, bairro e nicho.</p>
     <form class="garimpo" id="formulario" novalidate>
             <label>1 Estado<select id="estado"><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
@@ -231,7 +231,6 @@
       <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
       <div class="acoes">
         <button class="botao forte apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button>
-        <button class="botao discreto" type="button" id="carregarProva">Empresas de prova</button>
         <button class="botao discreto" type="button" id="limparTudo">Limpar</button>
         <span id="recado"></span>
       </div>
@@ -449,7 +448,7 @@ function atualizarBotaoGarimpo(){
              ["bairro",c.bairro.value],["nicho",c.nicho.value]];
   var falta=null;
   ordem.forEach(function(par){ if(!falta && !String(par[1]||"").trim()) falta=par[0]; });
-  botao.textContent = falta ? "Falta "+falta : "Montar garimpo";
+  botao.textContent = falta ? "Falta "+falta : "Fazer a consulta";
   botao.classList.toggle("apagado", !!falta);
   botao.setAttribute("aria-disabled", falta ? "true" : "false");
   var guia=document.getElementById("primeiroUso");
@@ -476,7 +475,7 @@ function restaurarRascunho(){
     definirMapa("https://www.google.com/maps?q="+encodeURIComponent(foco.bairro+", "+foco.cidade+", "+foco.estado)+"&output=embed");
     document.getElementById("mapaTitulo").textContent=foco.bairro+", "+foco.cidade+", "+foco.estado;
     var recado=document.getElementById("recado");
-    if(recado) recado.textContent="Garimpo guardado de volta: "+foco.nicho+" em "+foco.bairro+", "+foco.cidade+", "+foco.estado+".";
+    if(recado) recado.textContent="Consulta guardada de volta: "+foco.nicho+" em "+foco.bairro+", "+foco.cidade+", "+foco.estado+".";
   }
   atualizarBotaoGarimpo();
 }
@@ -735,7 +734,7 @@ function blocoSocial(e){
 function ehProva(e){ return e.prova || String(e.id||"").indexOf("prova-")===0; }
 function linhaAvaliacao(e){
   var aval = (e.avaliacao!=null && e.avaliacao!=="")
-    ? String(e.avaliacao).replace(".",",") + ' <span class="estrela">★</span> (' + esc(e.qtd||0) + ")"
+    ? String(e.avaliacao).replace(".",",") + ' <span class="estrela">★</span>'
     : "Sem avaliação";
   return aval + (e.categoria ? " · " + esc(e.categoria) : "");
 }
@@ -935,7 +934,7 @@ function desenharEmpresas(){
   var caixa = document.getElementById("empresas");
   if(!lista.length){
     caixa.innerHTML = !foco.nicho
-      ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br>Monte um garimpo.</div>"
+      ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br>Faça uma consulta.</div>"
       :  '<div class="vazio"><strong>Sem empresa de '+esc(foco.nicho)+' aqui ainda.</strong><br>A coleta roda no aplicativo local.</div>';
     return;
   }
@@ -1328,7 +1327,7 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
   salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
   if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
-  recado.textContent = "Garimpo montado: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
+  recado.textContent = "Consulta pronta: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
   document.getElementById("fila").innerHTML = "Fila de bairros, um por vez: <b>" + esc(bairros.join(" depois ")) + "</b>. No aplicativo local, cada bairro é varrido na ordem e cada empresa fica na área de escolha, e só a selecionada nasce no funil.";
   definirMapa( "https://www.google.com/maps?q="+encodeURIComponent(bairros[0]+", "+cidade+", "+estado)+"&output=embed");
   document.getElementById("mapaTitulo").textContent = bairros[0]+", "+cidade+", "+estado;
@@ -1447,22 +1446,6 @@ document.getElementById("atualizacao").addEventListener("click", function(){
     })
     .catch(function(){ recado.textContent = "Não deu para conferir agora, sem rede ou sem resposta. Nada foi baixado."; });
 });
-document.getElementById("carregarProva").addEventListener("click", function(){
-  var existentes = {};
-  EMPRESAS.forEach(function(e){ existentes[e.id] = true; });
-  PROVA.forEach(function(e){
-    if(!existentes[e.id]){ var copia=JSON.parse(JSON.stringify(e)); copia.noCrm=false; EMPRESAS.push(copia); }
-  });
-  salvarEmpresas();
-  sincronizarCascata("MG", "Belo Horizonte", "Savassi");
-  document.getElementById("nicho").value = "clínica odontológica";
-  foco = {estado:"MG", cidade:"Belo Horizonte", bairro:"Savassi", nicho:"clínica odontológica"};
-  salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
-  definirMapa( "https://www.google.com/maps?q=" + encodeURIComponent("Savassi, Belo Horizonte, MG") + "&output=embed");
-  document.getElementById("mapaTitulo").textContent = "Savassi, Belo Horizonte, MG (prova)";
-  desenharTudo();
-  mostrarAba("mapa");
-});
 document.getElementById("limparTudo").addEventListener("click", function(){
   EMPRESAS = []; selecionadas={}; selecionadasBases={};
   salvarSelecionadas(); salvarSelecionadasBases();
@@ -1480,7 +1463,7 @@ document.getElementById("limparTudo").addEventListener("click", function(){
     BASES = {postos:[],escolas:[],hospitais:[]}; desenharBases();
   }catch(err){}
   definirMapa("about:blank");
-  document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.";
+  document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Web Scraping.";
   document.getElementById("fila").innerHTML = "";
   document.getElementById("recado").textContent = "Tudo limpo. O MAPro voltou ao zerado.";
   desenharTudo(); atualizarBotaoGarimpo();

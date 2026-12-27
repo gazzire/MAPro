@@ -494,14 +494,15 @@ def main():
              and "function doFoco" in pagina_github
              and "Sem empresa de" in pagina_github)
     pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
-    conferir("abre zerado, prova so pelo botao, limpar volta ao zero",
+    conferir("abre zerado, sem botao de prova, limpar volta ao zero",
              "var EMPRESAS = []" in pagina_github
-             and 'id="carregarProva"' in pagina_github
+             and 'id="carregarProva"' not in pagina_github
+             and "Empresas de prova" not in pagina_github
              and 'id="limparTudo"' in pagina_github
              and 'value="MG" selected' not in pagina_github
              and '<option value="">Escolha</option>' in pagina_github
              and "Melhor no computador" in pagina_github
-             and "Empresas de prova" in pagina_completa
+             and "Empresas de prova" not in pagina_completa
              and ">Limpar</button>" in pagina_completa)
     conferir("cartoes simples igual ao Google na pagina ativa",
              all(x in pagina_github for x in
@@ -656,7 +657,7 @@ def main():
                  gleads.filtrar_funil(con)))
     conferir("completude: garimpar, CRM, agenda, relatorio, importar, copia, ajuda, fork",
              all(x in pagina_github_sinais for x in (
-                 "Garimpo", "CRM", "Agenda", "Relatório", "Importar lista",
+                 "Web Scraping", "CRM", "Agenda", "Relatório", "Importar lista",
                  "Baixar cópia de segurança", "Ajuda", "Fork", "Baixar planilha",
                  "Mensagem preparada")))
 
@@ -954,7 +955,7 @@ def main():
     conferir("persistencia na pagina: empresas, etapas, tema e garimpo guardados",
              all(x in pagina_dados for x in (
                  "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
-                 "mapro-garimpo", "salvarFoco", "Garimpo guardado de volta",
+                 "mapro-garimpo", "salvarFoco", "Consulta guardada de volta",
                  "Seus dados ficam só neste navegador.")))
     conferir("aviso de dados tambem no aplicativo local",
              "Seus dados ficam só neste computador." in gleads.pagina(con))
@@ -978,7 +979,7 @@ def main():
              and "<title>MAPro - Web Scraping</title>" in tela_limpa
              and (Path(__file__).parent / "README.md").read_text(encoding="utf-8").startswith("# MAPro - Web Scraping"))
     conferir("tela limpa sem texto demais nas duas telas",
-             all(x in pagina_limpa for x in ("<h2>Garimpo</h2>", "1 Estado",
+             all(x in pagina_limpa for x in ("<h2>Web Scraping</h2>", "1 Estado",
                  "Seus dados ficam só neste navegador.", "Fontes: IBGE"))
              and "(obrigatório)" not in pagina_limpa
              and "Primeiro uso em um minuto" not in pagina_limpa
@@ -1023,6 +1024,21 @@ def main():
                  "Menu inteiro a esquerda", "position:fixed", "width:248px",
                  "padding-left:248px", ">Empresas</button>", "flex-direction:column")))
 
+    conferir("contagem do Maps fora da frente do cartao nas duas telas",
+             "esc(e.qtd||0)" not in pagina_nicho
+             and 'str(e["qtd_avaliacoes"] or 0) + ")"' not in tela_nicho)
+    conferir("nome visivel e Web Scraping e consulta, sem garimpo na frente",
+             ">Web Scraping</button>" in pagina_nicho
+             and "<h2>Web Scraping</h2>" in pagina_nicho
+             and "Fazer a consulta" in pagina_nicho
+             and "Fazer a consulta" in tela_nicho
+             and "Montar garimpo" not in pagina_nicho
+             and "Montar garimpo" not in tela_nicho
+             and ">Garimpo<" not in pagina_nicho)
+    conferir("botao de consulta sempre visivel, fixo embaixo nas duas telas",
+             "position:fixed;left:0;right:0;bottom:0" in pagina_nicho
+             and "barra-consulta" in tela_nicho
+             and "position:fixed;left:0;right:0;bottom:0" in tela_nicho)
     conferir("fluido e limpo: transicao curta e movimento reduzido respeitado",
              "mapro-entra" in pagina_nicho and ".22s" in pagina_nicho
              and "prefers-reduced-motion" in pagina_nicho

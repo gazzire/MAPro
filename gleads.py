@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MAPro: garimpo no Google Maps com CRM dentro da propria ferramenta.
+MAPro: Web Scraping no Google Maps com CRM dentro da propria ferramenta.
 
 Uma ferramenta so: voce se situa no estado e na cidade, escolhe o bairro (o recorte
 principal, obrigatorio, pode enfileirar varios), o nicho e
@@ -801,7 +801,7 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
     existente = ja_existe(con, empresa)
     if existente:
         registrar(con, existente,
-                  "Apareceu de novo no garimpo de " + nicho + " em " +
+                  "Apareceu de novo na consulta de " + nicho + " em " +
                   ", ".join(p for p in [bairro, cidade, estado] if p) +
                   ". Não duplicou.")
         con.commit()
@@ -840,7 +840,7 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
          empresa.get("anuncia"), empresa.get("anuncio_texto"), 1 if direto_crm else 0))
     empresa_id = cur.lastrowid
     registrar(con, empresa_id,
-              "Entrou na área de escolha pelo garimpo de " + nicho + " em " +
+              "Entrou na área de escolha pela consulta de " + nicho + " em " +
               ", ".join(p for p in [bairro, cidade, estado] if p) +
               ". Nota " + str(nota) + ": " + empresa["motivos"] + ".")
     con.commit()
@@ -1776,7 +1776,7 @@ def detectar_bloqueio(texto="", url=""):
     for sinal in SINAIS_DE_BLOQUEIO:
         if sinal in alvo:
             return ("O Google mostrou uma tela de verificação ou bloqueio ("
-                    + sinal + "). O garimpo parou na hora, sem tentar contornar. "
+                    + sinal + "). A consulta parou na hora, sem tentar contornar. "
                     "Resolva na janela do navegador ou espere e tente mais tarde "
                     "com um lote menor.")
     return None
@@ -2045,7 +2045,7 @@ def validar_garimpo(estado, cidade, bairro, nicho):
                 if not (valor or "").strip()]
     if faltando:
         raise ValueError(
-            "Sem " + ", ".join(faltando) + " preenchido o garimpo não começa. "
+            "Sem " + ", ".join(faltando) + " preenchido a consulta não começa. "
             "Estado, cidade, bairro e nicho são os quatro obrigatórios juntos: "
             "o bairro fatia o processo e o nicho diz o que procurar ali dentro.")
 
@@ -2254,7 +2254,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             "<p>" + (e["telefone"] or "sem telefone") + " | " + local + "</p>"
             "<p>" + (e["categoria"] or "") + " | avaliação " +
             (str(e["avaliacao"]).replace(".", ",") if e["avaliacao"] is not None else "sem nota") +
-            " (" + str(e["qtd_avaliacoes"] or 0) + " avaliações)</p>"
+            "</p>"
             '<p class="motivos">' + (e["motivos"] or "") + "</p>"
             "<p>Próxima ação: " + (e["proxima_acao"] or "") + "</p>"
             '<details><summary>Mensagem preparada (revisar antes de enviar)</summary><p>' +
@@ -2293,8 +2293,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         # e botoes em pilula. O resto fica atras do toque Ver tudo.
         if e["avaliacao"] is not None:
             linha_meta = (str(e["avaliacao"]).replace(".", ",") +
-                          ' <span class="estrela">★</span> (' +
-                          str(e["qtd_avaliacoes"] or 0) + ")")
+                          ' <span class="estrela">★</span>')
         else:
             linha_meta = "Sem avaliação"
         if e["categoria"]:
@@ -2477,7 +2476,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     else:
         mapa_html = ('<p class="limite-mapa"></p>')
     lista_html = "".join(cartao_detalhado(e) for e in do_bairro) or \
-        '<p class="limite-mapa">Nada aqui ainda. Monte um garimpo.</p>'
+        '<p class="limite-mapa">Nada aqui ainda. Faça uma consulta.</p>'
     barra_escolha = ('<form method="post" action="/enviar-crm" id="formEscolha">'
                      '<p class="sub">'
                      ''
@@ -2502,7 +2501,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     aviso_html = '<p class="aviso">' + aviso + "</p>" if aviso else ""
     total_empresas = con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"]
     if total_empresas == 0:
-        aviso_html += ('<section class="painel"><h2>Garimpo</h2>'
+        aviso_html += ('<section class="painel"><h2>Web Scraping</h2>'
                        "<p>Estado, cidade, bairro e nicho.</p></section>")
     from urllib.parse import urlencode
     filtro_qs = urlencode({k: v for k, v in
@@ -2519,7 +2518,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             str(l["repetidas"]) + " já existiam" +
             (" | " + esc(l["motivo"]) if l["motivo"] else "") + "</li>"
             for l in lotes)
-        lotes_html = ('<section class="lotes"><h2>Últimos garimpos</h2><ul>' +
+        lotes_html = ('<section class="lotes"><h2>Últimas consultas</h2><ul>' +
                       itens + "</ul></section>")
     else:
         lotes_html = ''
@@ -2682,7 +2681,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
+<meta name="description" content="MAPro: Web Scraping no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
 <meta name="theme-color" content="#0c0f14">
 <script>
 (function(){
@@ -2801,6 +2800,7 @@ button,input,select,textarea{transition:border-color .18s ease,background .18s e
 button:active{transform:translateY(1px)}
 form.garimpo input:focus,form.garimpo select:focus{border-color:var(--destaque);box-shadow:0 0 0 3px var(--aviso-fundo);outline:none}
 html{scroll-behavior:smooth}
+.barra-consulta{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo);padding:12px 32px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)} body{padding-bottom:110px}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important;animation:none !important}}
 </style></head><body>
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1><p class="sub">Web Scraping</p>
@@ -2821,9 +2821,8 @@ html{scroll-behavior:smooth}
 <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
 <label>Oferta<input name="oferta" placeholder="site e marketing"></label>
 <label>Modo<select name="modo"><option value="detalhado">Detalhado</option><option value="rapido">Rápido</option></select></label>
-<button class="apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button><span id="recado" aria-live="polite"></span>
-<button class="secundario" type="submit" formaction="/prova" formnovalidate>Empresas de prova</button>
-<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button>
+<div class="barra-consulta"><button class="apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button><span id="recado" aria-live="polite"></span>
+<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button></div>
 </form>
 <form class="garimpo" method="get" action="/">
 <label>Estado<input name="estado" value=\"""" + estado + """\"></label>
@@ -2876,7 +2875,7 @@ function atualizarBotaoGarimpo(){var c=camposGarimpo(),botao=document.getElement
   if(!botao||!c.estado)return;
   var ordem=[["estado",c.estado.value],["cidade",c.cidade.value],["bairro",c.bairro.value],["nicho",c.nicho.value]],falta=null;
   ordem.forEach(function(par){if(!falta&&!String(par[1]||"").trim())falta=par[0];});
-  botao.textContent=falta?"Falta "+falta:"Montar garimpo";
+  botao.textContent=falta?"Falta "+falta:"Fazer a consulta";
   botao.classList.toggle("apagado",!!falta);
   botao.setAttribute("aria-disabled",falta?"true":"false");
   document.querySelectorAll("[data-nicho-sugestao]").forEach(function(chip){
@@ -3317,7 +3316,7 @@ class Manipulador(BaseHTTPRequestHandler):
                 resumos = garimpar_bairros(con, campo("estado"), campo("cidade"),
                                            campo("bairro"), campo("nicho"), campo("oferta"),
                                            modo=campo("modo") or "detalhado")
-                aviso = "Garimpo pronto, bairro por bairro: " + " | ".join(
+                aviso = "Consulta pronta, bairro por bairro: " + " | ".join(
                     r["bairro"] + ": " + str(r["coletadas"]) + " coletadas, " +
                     str(r["novas_no_funil"]) + " novas na área de escolha, " +
                     str(r["ja_existiam"]) + " já existiam e não duplicaram"
