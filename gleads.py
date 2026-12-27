@@ -1894,7 +1894,13 @@ def abrir_navegador(sync_playwright):
         raise
     navegador._mapro_playwright = playwright
     contexto = navegador.new_context(locale="pt-BR")
-    return navegador, contexto.new_page()
+    pagina = contexto.new_page()
+    if not navegador_visivel():
+        # No servidor de 512 MB: sem imagem, fonte e video, a lista vem igual.
+        pagina.route("**/*", lambda rota: rota.abort()
+                     if rota.request.resource_type in ("image", "font", "media")
+                     else rota.continue_())
+    return navegador, pagina
 
 
 def processar_links(links, abrir_ficha, con=None, limite=None, dormir=time.sleep,
