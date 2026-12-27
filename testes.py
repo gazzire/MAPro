@@ -983,7 +983,8 @@ def main():
     conferir("persistencia na pagina: empresas, etapas, tema e garimpo guardados",
              all(x in pagina_dados for x in (
                  "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
-                 "mapro-garimpo", "salvarFoco", "Consulta guardada de volta")))
+                 "mapro-garimpo", "salvarFoco"))
+             and "Consulta guardada de volta" not in pagina_dados)
     conferir("aviso de dados fora da frente tambem no aplicativo local",
              "Seus dados ficam só neste computador." not in gleads.pagina(con))
 
@@ -1039,11 +1040,12 @@ def main():
              and pagina_nicho.count("desenharSeguro(") >= 6)
     manifesto = Path(__file__).parent / "docs" / "manifest.webmanifest"
     trabalhador = Path(__file__).parent / "docs" / "sw.js"
-    conferir("instalavel e abre sem rede: manifesto e guarda da pagina",
+    conferir("manifesto presente e guarda aposentada aposentando a antiga",
              manifesto.exists() and trabalhador.exists()
              and "manifest.webmanifest" in pagina_nicho
-             and "serviceWorker" in pagina_nicho
-             and "caches.open" in trabalhador.read_text(encoding="utf-8")
+             and "getRegistrations" in pagina_nicho
+             and "serviceWorker.register" not in pagina_nicho
+             and "registration.unregister" in trabalhador.read_text(encoding="utf-8")
              and "icon.svg" in manifesto.read_text(encoding="utf-8"))
 
     conferir("menu inteiro a esquerda no computador e faixa curta no celular",
@@ -1268,15 +1270,17 @@ def main():
              and 'class="marca"' in _tela_vazia
              and "MAPro / Empresas" in _tela_vazia)
     _sw = (Path(__file__).parent / "docs" / "sw.js").read_text(encoding="utf-8")
-    conferir("guarda nova entrega versao nova sem limpar nada",
-             'mapro-v5' in _sw and 'cache: "no-store"' in _sw
-             and "skipWaiting" in _sw and "clients.claim" in _sw
-             and "tela.navigate(tela.url)" in _sw
-             and "tinhaAntiga" in _sw and "assumir-agora" in _sw
-             and 'updateViaCache: "none"' in _pagina_vazia
-             and "controllerchange" in _pagina_vazia
+    conferir("sem guarda: versao nova primeiro, antiga aposentada sozinha",
+             "registration.unregister" in _sw
+             and "caches.delete" in _sw
+             and "skipWaiting" in _sw
+             and "tela.navigate" in _sw
+             and "addEventListener(\"fetch\"" not in _sw
+             and "caches.open" not in _sw
+             and "serviceWorker.register" not in _pagina_vazia
+             and "getRegistrations" in _pagina_vazia
              and "conferirVersaoNova" in _pagina_vazia
-             and "2026-12-27-pagina-coletor-v5" in _pagina_vazia
+             and "2026-12-27-sem-guarda-v6" in _pagina_vazia
              and (Path(__file__).parent / "docs" / "versao.json").exists()
              and all(x not in _pagina_vazia for x in
                      ("Melhor no computador", "Pronto para montar",
@@ -1313,7 +1317,11 @@ def main():
              and "Baixar e ligar o MAPro" in _pagina_vazia
              and "coletasReais[chaveConsulta" in _pagina_vazia
              and 'id="estadoColeta"' in _pagina_vazia
-             and _pagina_vazia.count('mostrarAba("mapa")') == 1)
+             and _pagina_vazia.count('mostrarAba("mapa")') == 1
+             and "semColetaNoFoco" in _pagina_vazia
+             and 'nome === "mapa" && semColetaNoFoco()' in _pagina_vazia
+             and 'sec.id === "filtrosEmpresas"' in _pagina_vazia
+             and _pagina_vazia.count("Baixar e ligar o MAPro") >= 3)
     _con_local.execute(
         "INSERT INTO lotes (estado,cidade,bairro,nicho,status,criado_em,atualizado_em) "
         "VALUES ('MG','Belo Horizonte','Savassi','gráfica','pronto','x','x')")

@@ -59,10 +59,11 @@
   .cartao .sub{color:var(--suave);font-size:16px;margin:0 0 18px;max-width:720px}
   form.garimpo{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
   form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
-  form.garimpo input,form.garimpo select{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
+  form.garimpo input,form.garimpo select{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%;height:56px}
   form.garimpo input::placeholder{color:var(--placeholder);font-style:italic}
-  form.garimpo .acoes{grid-column:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;align-self:end}form.garimpo .acoes #montarGarimpo{flex:1;padding:16px 22px;font-size:18px;font-weight:800;border-radius:12px;white-space:nowrap}
-  #recado{font-size:15px}
+  form.garimpo .acoes{grid-column:3;display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;align-self:end}form.garimpo .acoes #montarGarimpo{flex:1 1 170px;min-width:170px;height:56px;padding:14px 20px;font-size:18px;font-weight:800;border-radius:12px;white-space:nowrap}form.garimpo .acoes #limparTudo{flex:0 0 auto;padding:14px 16px;white-space:nowrap;height:56px}
+  #recado{font-size:15px;flex-basis:100%}
+  #recado:empty{display:none}
   #recado.erro{color:var(--vermelho)}
   #recado.ok{color:var(--verde)}
   .fila{margin-top:16px;font-size:15px;color:var(--suave)}
@@ -102,8 +103,11 @@
   .nota{font-size:26px;font-weight:400;color:var(--destaque)}
   .motivos{color:var(--suave);font-size:13.5px;font-style:italic}
   .caminho{display:flex;align-items:center;gap:14px;margin:0 0 14px;color:var(--suave);font-size:15px}.voltar{background:var(--painel2);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:10px 18px;font-size:16px;font-weight:800;cursor:pointer}.marca{background:none;border:none;padding:0;cursor:pointer;text-align:left;color:inherit}.abas button.ativa{background:var(--destaque-fundo);color:var(--destaque-texto)}
-  .vazio{border:1.5px dashed var(--linha-forte);background:var(--painel);border-radius:var(--raio);padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}
+  .vazio{border:1.5px dashed var(--linha-forte);background:var(--painel);border-radius:var(--raio);padding:34px 28px;text-align:center;color:var(--suave);line-height:1.65;font-size:16px}
   .vazio strong{color:var(--texto);font-size:19px}
+  .vazio .botao{display:inline-block;margin:18px 6px 2px;line-height:1.25;vertical-align:middle}
+  #estadoColeta{margin-top:24px}
+  #estadoColeta:empty{margin-top:0}
   .funil{display:flex;flex-wrap:nowrap;gap:16px;overflow-x:auto;overflow-y:hidden;padding:6px 2px 18px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
   .funil:active{cursor:grabbing}
   .coluna{flex:0 0 262px;scroll-snap-align:start;background:var(--painel);border:1.5px solid var(--linha);box-shadow:var(--sombra);border-radius:var(--raio);padding:16px;min-height:190px;transition:border-color .15s,box-shadow .15s}
@@ -423,7 +427,8 @@ function desenharEstadoColeta(){
       +'<br>Baixe, abra a pasta e clique em ligar. Depois volte e aperte Fazer a consulta.</div>';
   else if(estadoConsulta.tipo==="erro")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
-      +esc(estadoConsulta.mensagem)+'</div>';
+      +esc(estadoConsulta.mensagem)+'<br>'
+      +'<a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a></div>';
   else caixa.innerHTML="";
 }
 function buscarComTentativa(url, opcoes, tentativas){
@@ -494,7 +499,6 @@ function restaurarRascunho(){
     definirMapa("https://www.google.com/maps?q="+encodeURIComponent(foco.bairro+", "+foco.cidade+", "+foco.estado)+"&output=embed");
     document.getElementById("mapaTitulo").textContent=foco.bairro+", "+foco.cidade+", "+foco.estado;
     var recado=document.getElementById("recado");
-    if(recado) recado.textContent="Consulta guardada de volta: "+foco.nicho+" em "+foco.bairro+", "+foco.cidade+", "+foco.estado+".";
   }
   atualizarBotaoGarimpo();
 }
@@ -965,6 +969,7 @@ function desenharEmpresas(){
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
           : '<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
             + esc(foco.nicho) + ' | ' + esc(foco.bairro)
+            + '<br><a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a>'
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>")
         : "<div class='vazio'><strong>Nenhuma empresa com esses filtros.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>";
     return;
@@ -1422,6 +1427,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
     estadoConsulta = localLigado
       ? {tipo:"erro", mensagem:String(erro && erro.message || erro)}
       : {tipo:"sem-local", mensagem:""};
+    mostrarAba("garimpo");
     desenharEstadoColeta();
   });
 }
@@ -1875,8 +1881,26 @@ desenharSeguro("restaurar", restaurarRascunho);
 desenharTudo();
 desenharSeguro("bases", desenharBases);
 atualizarBotaoGarimpo();
+function semColetaNoFoco(){
+  if(!foco.nicho) return !EMPRESAS.filter(function(e){ return ativaNoFunil(e); }).length;
+  var doFocoLista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e); });
+  return !doFocoLista.length
+    && !coletasReais[chaveConsulta(foco.estado,foco.cidade,foco.bairro,foco.nicho)];
+}
 function mostrarAba(nome){
+  if(nome === "mapa" && semColetaNoFoco()){
+    nome = "garimpo";
+    if(foco.nicho && estadoConsulta.tipo !== "consultando"){
+      estadoConsulta = {tipo:"sem-local", mensagem:""};
+      desenharEstadoColeta();
+    }
+  }
   document.querySelectorAll("[data-aba]").forEach(function(sec){
+    if(sec.id === "filtrosEmpresas"){
+      var doFocoLista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e); });
+      sec.hidden = nome !== "mapa" || !doFocoLista.length;
+      return;
+    }
     sec.hidden = sec.getAttribute("data-aba") !== nome;
   });
   document.querySelectorAll("#abas button").forEach(function(b){
@@ -1908,7 +1932,16 @@ document.getElementById("abas").addEventListener("keydown", function(ev){
 var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
-var VERSAO_PAGINA = "2026-12-27-pagina-coletor-v5";
+if(foco.nicho && semColetaNoFoco() && estadoConsulta.tipo !== "consultando"){
+  estadoConsulta = {tipo:"sem-local", mensagem:""};
+  desenharEstadoColeta();
+}
+var VERSAO_PAGINA = "2026-12-27-sem-guarda-v6";
+function enderecoNovo(){
+  var url = new URL(window.location.href);
+  url.searchParams.set("atualizado", String(Date.now()));
+  return url.toString();
+}
 function conferirVersaoNova(){
   fetch("versao.json?t=" + Date.now(), {cache: "no-store"})
     .then(function(r){ return r.ok ? r.json() : null; })
@@ -1919,34 +1952,35 @@ function conferirVersaoNova(){
         if(sessionStorage.getItem(chave)) return;
         sessionStorage.setItem(chave, "1");
       }catch(err){}
-      window.location.reload();
+      window.location.replace(enderecoNovo());
     }).catch(function(){});
 }
+// Sem guarda: a pagina sempre busca a versao nova primeiro. Se uma
+// guarda antiga ainda estiver instalada, ela e aposentada aqui e o
+// que ela guardou e apagado, sem a pessoa limpar nada.
 if("serviceWorker" in navigator){
-  var jaRecarregou = false;
-  navigator.serviceWorker.addEventListener("controllerchange", function(){
-    if(jaRecarregou) return;
-    jaRecarregou = true;
-    window.location.reload();
-  });
-  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})
-    .then(function(reg){
-      function procurarNova(){
-        reg.update().then(function(){
-          if(reg.waiting) reg.waiting.postMessage({tipo: "assumir-agora"});
-        }).catch(function(){});
-        conferirVersaoNova();
-      }
-      procurarNova();
-      document.addEventListener("visibilitychange", function(){
-        if(!document.hidden) procurarNova();
-      });
-      window.addEventListener("focus", procurarNova);
-      setInterval(procurarNova, 60000);
-    }).catch(function(){ conferirVersaoNova(); });
-} else {
-  conferirVersaoNova();
+  navigator.serviceWorker.getRegistrations().then(function(regs){
+    regs.forEach(function(reg){ reg.unregister(); });
+  }).catch(function(){});
 }
+if(window.caches && caches.keys){
+  caches.keys().then(function(chaves){
+    chaves.forEach(function(k){ caches.delete(k); });
+  }).catch(function(){});
+}
+try{
+  var limpo = new URL(window.location.href);
+  if(limpo.searchParams.has("atualizado")){
+    limpo.searchParams.delete("atualizado");
+    window.history.replaceState(null, "", limpo.toString());
+  }
+}catch(err){}
+conferirVersaoNova();
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden) conferirVersaoNova();
+});
+window.addEventListener("focus", conferirVersaoNova);
+setInterval(conferirVersaoNova, 60000);
 </script>
 </body>
 </html>
