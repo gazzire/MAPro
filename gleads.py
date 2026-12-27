@@ -26,6 +26,7 @@ import sys
 import time
 import unicodedata
 import urllib.request
+import zipfile
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,7 +35,7 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 BASE = Path(__file__).resolve().parent
 BANCO = BASE / "gleads.db"
 PORTA = 8765
-VERSAO = "1.1.0"
+VERSAO = "1.2.0"
 REPOSITORIO = "https://github.com/gazzire/MAPro"
 
 ETAPAS = ["Novo", "Qualificado", "Abordado", "Respondeu", "Reunião", "Cliente", "Descartado"]
@@ -119,6 +120,15 @@ def conectar(caminho=None):
             novas INTEGER DEFAULT 0, repetidas INTEGER DEFAULT 0,
             puladas INTEGER DEFAULT 0, motivo TEXT,
             criado_em TEXT, atualizado_em TEXT
+        )""")
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS bases_oficiais (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            setor TEXT NOT NULL, codigo_fonte TEXT NOT NULL, nome TEXT NOT NULL,
+            cnpj TEXT, telefone TEXT, email TEXT, endereco TEXT, estado TEXT,
+            cidade TEXT, bairro TEXT, grupo TEXT, detalhe TEXT, situacao TEXT,
+            fonte TEXT, fonte_data TEXT, importado_em TEXT, dados_json TEXT,
+            UNIQUE(setor, codigo_fonte)
         )""")
     con.execute("""
         CREATE TABLE IF NOT EXISTS historico (
@@ -619,7 +629,7 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
          empresa.get("categoria"), empresa.get("avaliacao"), empresa.get("qtd_avaliacoes"),
          empresa.get("link_maps"), estado, cidade, bairro or "", nicho, oferta,
          nota, empresa["motivos"],
-         "Prova (dados de exemplo)" if prova else "Google Maps",
+         "Prova (dados de exemplo)" if prova else (empresa.get("origem") or "Google Maps"),
          1 if prova else 0, mensagem, agora(), agora(),
          empresa.get("etiquetas"), empresa.get("responsavel"),
          empresa.get("proxima_acao_data"), empresa.get("horario"),
@@ -858,6 +868,394 @@ def importar_planilha(con, conteudo, estado="", cidade="", bairro="", nicho="", 
     return {"novas": novas, "repetidas": repetidas, "ignoradas": ignoradas}
 
 
+# ---------------------------------------------------------------- bases oficiais
+# Tres listas separadas, nunca misturadas, cada uma com sua fonte oficial:
+# postos pela ANP, escolas pelo Inep, hospitais pelo CNES. A base nacional e
+# grande demais para a pagina: o aplicativo local baixa, fatia por estado e
+# cidade e guarda local. A pagina importa o arquivo fatiado.
+SETORES_OFICIAIS = {
+    "postos": {
+        "rotulo": "Postos de gasolina",
+        "fonte": "ANP, dados cadastrais dos revendedores varejistas de combustíveis automotivos",
+        "pagina": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos",
+        "nicho": "posto de gasolina",
+        "grupos": ["Bandeira branca", "Vibra", "Ipiranga", "Raízen", "Outras bandeiras"],
+    },
+    "escolas": {
+        "rotulo": "Escolas",
+        "fonte": "Inep, Censo Escolar da Educação Básica e Catálogo de Escolas",
+        "pagina": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas",
+        "nicho": "escola",
+        "grupos": ["Pública municipal", "Pública estadual", "Pública federal", "Particular"],
+    },
+    "hospitais": {
+        "rotulo": "Hospitais",
+        "fonte": "CNES, Ministério da Saúde, dados abertos de hospitais e leitos",
+        "pagina": "https://dadosabertos.saude.gov.br/dataset?tags=CNES",
+        "nicho": "hospital",
+        "grupos": ["Público", "Filantrópico", "Particular"],
+    },
+}
+
+
+def classificar_bandeira(valor):
+    """Bandeira branca e categoria propria, nunca misturada com distribuidora."""
+    texto = sem_acento(valor)
+    if not texto or "branca" in texto or texto in ("sem bandeira", "independente"):
+        return "Bandeira branca"
+    if "vibra" in texto or "petrobras" in texto:
+        return "Vibra"
+    if "ipiranga" in texto:
+        return "Ipiranga"
+    if "raizen" in texto or "shell" in texto:
+        return "Raízen"
+    return "Outras bandeiras"
+
+
+def classificar_escola(valor):
+    """Dependencia do Inep: 1 federal, 2 estadual, 3 municipal, 4 privada."""
+    texto = sem_acento(valor)
+    if texto in ("1", "federal") or "federal" in texto:
+        return "Pública federal"
+    if texto in ("2", "estadual") or "estadual" in texto:
+        return "Pública estadual"
+    if texto in ("3", "municipal") or "municipal" in texto:
+        return "Pública municipal"
+    return "Particular"
+
+
+def classificar_hospital(valor):
+    texto = sem_acento(valor)
+    if "filantrop" in texto:
+        return "Filantrópico"
+    if "public" in texto:
+        return "Público"
+    return "Particular"
+
+
+def _campo(linha, *nomes):
+    for nome in nomes:
+        for chave, valor in linha.items():
+            if sem_acento(chave).replace(" ", "_") == sem_acento(nome).replace(" ", "_"):
+                if valor is not None and str(valor).strip() != "":
+                    return str(valor).strip()
+    return ""
+
+
+def _numero(valor):
+    try:
+        return int(float(str(valor).replace(",", ".")))
+    except (TypeError, ValueError):
+        return 0
+
+
+def normalizar_item_oficial(setor, linha):
+    """Uma linha da fonte oficial vira item separado, com fonte rotulada."""
+    if setor == "postos":
+        bandeira = _campo(linha, "distribuidora", "bandeira", "marca")
+        return {
+            "codigo_fonte": _campo(linha, "codigoSIMP", "codigo_simp", "cnpj"),
+            "nome": _campo(linha, "razaoSocial", "razao_social", "nome", "nome_fantasia"),
+            "cnpj": so_digitos(_campo(linha, "cnpj")),
+            "telefone": _campo(linha, "telefone"),
+            "email": _campo(linha, "email", "e-mail"),
+            "endereco": ", ".join(p for p in [_campo(linha, "endereco", "logradouro"),
+                                              _campo(linha, "complemento")] if p),
+            "estado": _campo(linha, "uf", "estado").upper(),
+            "cidade": _campo(linha, "municipio", "cidade").title(),
+            "bairro": _campo(linha, "bairro").title(),
+            "grupo": classificar_bandeira(bandeira),
+            "detalhe": "Bandeira: " + (bandeira.title() if bandeira else "branca") +
+                       " | Atividade na Receita: 4731-8/00, comércio varejista de combustíveis",
+            "situacao": "ativa",
+        }
+    if setor == "escolas":
+        etapas = []
+        for rotulo, campos in (("Educação infantil", ("IN_INF", "educacao_infantil")),
+                               ("Ensino fundamental", ("IN_FUND", "ensino_fundamental")),
+                               ("Ensino médio", ("IN_MED", "ensino_medio")),
+                               ("EJA", ("IN_EJA", "eja"))):
+            if any(_campo(linha, c) in ("1", "sim", "Sim") for c in campos):
+                etapas.append(rotulo)
+        etapa_texto = _campo(linha, "etapa", "etapas", "etapa_ensino")
+        if etapa_texto and etapa_texto not in etapas:
+            etapas.append(etapa_texto)
+        situacao = _campo(linha, "TP_SITUACAO_FUNCIONAMENTO", "situacao", "situacao_funcionamento")
+        ativa = situacao in ("", "1") or "ativ" in sem_acento(situacao) or "funcionamento" in sem_acento(situacao)
+        endereco = ", ".join(p for p in [_campo(linha, "DS_ENDERECO", "endereco", "logradouro"),
+                                         _campo(linha, "NU_ENDERECO", "numero")] if p)
+        return {
+            "codigo_fonte": _campo(linha, "CO_ENTIDADE", "codigo_inep", "codigo"),
+            "nome": _campo(linha, "NO_ENTIDADE", "nome", "nome_escola").title(),
+            "cnpj": so_digitos(_campo(linha, "cnpj")),
+            "telefone": _campo(linha, "NU_TELEFONE", "telefone"),
+            "email": _campo(linha, "email", "e-mail"),
+            "endereco": endereco.title(),
+            "estado": _campo(linha, "SG_UF", "uf", "estado").upper(),
+            "cidade": _campo(linha, "NO_MUNICIPIO", "municipio", "cidade").title(),
+            "bairro": _campo(linha, "NO_BAIRRO", "bairro").title(),
+            "grupo": classificar_escola(_campo(
+                linha, "TP_DEPENDENCIA", "dependencia", "dependencia_administrativa",
+                "categoria_administrativa", "rede")),
+            "detalhe": "Etapas: " + (", ".join(etapas) if etapas else "não informada na base"),
+            "situacao": "ativa" if ativa else "paralisada",
+        }
+    leitos = _numero(_campo(linha, "LEITOS_EXISTENTES", "leitos", "leitos_existentes"))
+    uti = _numero(_campo(linha, "UTI_TOTAL_EXIST", "uti", "leitos_uti"))
+    motivo = _campo(linha, "MOTIVO_DESABILITACAO", "motivo_desabilitacao")
+    endereco = ", ".join(p for p in [_campo(linha, "NO_LOGRADOURO", "endereco", "logradouro"),
+                                     _campo(linha, "NU_ENDERECO", "numero")] if p)
+    return {
+        "codigo_fonte": _campo(linha, "CNES", "codigo_cnes", "codigo"),
+        "nome": _campo(linha, "NOME_ESTABELECIMENTO", "nome", "nome_fantasia").title(),
+        "cnpj": so_digitos(_campo(linha, "cnpj")),
+        "telefone": _campo(linha, "NU_TELEFONE", "telefone"),
+        "email": _campo(linha, "NO_EMAIL", "email", "e-mail"),
+        "endereco": endereco.title(),
+        "estado": _campo(linha, "UF", "estado").upper(),
+        "cidade": _campo(linha, "MUNICIPIO", "cidade").title(),
+        "bairro": _campo(linha, "NO_BAIRRO", "bairro").title(),
+        "grupo": classificar_hospital(_campo(
+            linha, "DESC_NATUREZA_JURIDICA", "natureza", "natureza_juridica")),
+        "detalhe": "Leitos: " + str(leitos) + " | UTI: " + str(uti) +
+                   (" | Tipo: " + _campo(linha, "DS_TIPO_UNIDADE", "tipo").title()
+                    if _campo(linha, "DS_TIPO_UNIDADE", "tipo") else ""),
+        "situacao": "ativa" if not motivo else "desativada",
+        "competencia": _campo(linha, "COMP", "competencia"),
+    }
+
+
+def guardar_item_oficial(con, setor, item, fonte_data=""):
+    if setor not in SETORES_OFICIAIS:
+        raise ValueError("Setor desconhecido: " + str(setor))
+    if not item.get("nome"):
+        return None, False
+    codigo = item.get("codigo_fonte") or (setor + "-" + sem_acento(item["nome"]) +
+                                          "-" + sem_acento(item.get("cidade")))
+    existente = con.execute(
+        "SELECT id FROM bases_oficiais WHERE setor = ? AND codigo_fonte = ?",
+        (setor, codigo)).fetchone()
+    valores = (setor, codigo, item["nome"], item.get("cnpj") or "", item.get("telefone") or "",
+               item.get("email") or "", item.get("endereco") or "", item.get("estado") or "",
+               item.get("cidade") or "", item.get("bairro") or "", item.get("grupo") or "",
+               item.get("detalhe") or "", item.get("situacao") or "ativa",
+               SETORES_OFICIAIS[setor]["fonte"], fonte_data or agora()[:10], agora(),
+               json.dumps(item, ensure_ascii=False))
+    if existente:
+        con.execute(
+            "UPDATE bases_oficiais SET nome=?, cnpj=?, telefone=?, email=?, endereco=?, "
+            "estado=?, cidade=?, bairro=?, grupo=?, detalhe=?, situacao=?, fonte=?, "
+            "fonte_data=?, importado_em=?, dados_json=? WHERE id=?",
+            valores[2:] + (existente["id"],))
+        return existente["id"], False
+    cur = con.execute(
+        "INSERT INTO bases_oficiais (setor, codigo_fonte, nome, cnpj, telefone, email, "
+        "endereco, estado, cidade, bairro, grupo, detalhe, situacao, fonte, fonte_data, "
+        "importado_em, dados_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        valores)
+    return cur.lastrowid, True
+
+
+def _ler_linhas_csv(conteudo):
+    if isinstance(conteudo, bytes):
+        for codificacao in ("utf-8-sig", "latin-1"):
+            try:
+                conteudo = conteudo.decode(codificacao)
+                break
+            except UnicodeDecodeError:
+                continue
+    texto = str(conteudo or "").strip()
+    if not texto:
+        return []
+    primeira = texto.splitlines()[0]
+    separador = ";" if primeira.count(";") >= primeira.count(",") else ","
+    return list(csv.DictReader(io.StringIO(texto), delimiter=separador))
+
+
+def importar_base_oficial(con, setor, conteudo, estado="", cidade="", fonte_data=""):
+    """Importa arquivo fatiado ou base inteira, guardando so o recorte pedido."""
+    if setor not in SETORES_OFICIAIS:
+        raise ValueError("Setor desconhecido: " + str(setor))
+    if isinstance(conteudo, (dict, list)):
+        linhas = conteudo.get("data", []) if isinstance(conteudo, dict) else conteudo
+    else:
+        linhas = _ler_linhas_csv(conteudo)
+    # Hospitais: a base traz uma linha por competencia, fica a mais recente.
+    if setor == "hospitais":
+        recentes = {}
+        for linha in linhas:
+            codigo = _campo(linha, "CNES", "codigo_cnes", "codigo")
+            competencia = _campo(linha, "COMP", "competencia")
+            if codigo not in recentes or competencia > recentes[codigo][0]:
+                recentes[codigo] = (competencia, linha)
+        linhas = [linha for _, linha in recentes.values()]
+    resumo = {"lidas": len(linhas), "guardadas": 0, "novas": 0,
+              "fora_do_recorte": 0, "fora_por_situacao": 0}
+    for linha in linhas:
+        item = normalizar_item_oficial(setor, linha)
+        if estado and sem_acento(item["estado"]) != sem_acento(estado):
+            resumo["fora_do_recorte"] += 1
+            continue
+        if cidade and sem_acento(item["cidade"]) != sem_acento(cidade):
+            resumo["fora_do_recorte"] += 1
+            continue
+        if item["situacao"] != "ativa":
+            resumo["fora_por_situacao"] += 1
+            continue
+        _, nova = guardar_item_oficial(con, setor, item, fonte_data=fonte_data)
+        resumo["guardadas"] += 1
+        resumo["novas"] += 1 if nova else 0
+    con.commit()
+    return resumo
+
+
+def _baixar_url(url, baixar=None):
+    if baixar is not None:
+        return baixar(url)
+    pedido = urllib.request.Request(url, headers={"User-Agent": "MAPro/" + VERSAO})
+    with urllib.request.urlopen(pedido, timeout=180) as resposta:
+        return resposta.read()
+
+
+def baixar_base_oficial(con, setor, estado, cidade, baixar=None, ano=None):
+    """
+    Baixa a base oficial gratuita e fatia por estado e cidade, guardando local.
+    Postos: API de revendedores da ANP, ja fatiada por estado e municipio.
+    Hospitais: arquivo Hospitais e Leitos do CNES, fatiado aqui.
+    Escolas: microdados do Censo Escolar do Inep em arquivo compactado,
+    fatiados aqui. Se a fonte nao responder, o erro e declarado.
+    """
+    estado = (estado or "").strip().upper()
+    cidade = (cidade or "").strip()
+    if not estado or not cidade:
+        raise ValueError("Para baixar a base oficial, informe estado e cidade do recorte.")
+    if setor == "postos":
+        url = ("https://revendedoresapi.anp.gov.br/v1/combustivel?uf=" + quote_plus(estado) +
+               "&municipio=" + quote_plus(cidade.upper()))
+        dados = _baixar_url(url, baixar)
+        if isinstance(dados, bytes):
+            dados = dados.decode("utf-8")
+        pacote = json.loads(dados)
+        return importar_base_oficial(con, setor, pacote, estado, cidade)
+    if setor == "hospitais":
+        ano = ano or date.today().year
+        ultimo_erro = None
+        for tentativa in (ano, ano - 1):
+            url = ("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/Leitos_SUS/Leitos_" +
+                   str(tentativa) + ".csv")
+            try:
+                dados = _baixar_url(url, baixar)
+                return importar_base_oficial(con, setor, dados, estado, cidade,
+                                             fonte_data="arquivo " + str(tentativa))
+            except Exception as erro:
+                ultimo_erro = erro
+        raise ValueError("A fonte do CNES não respondeu agora: " + str(ultimo_erro) +
+                         ". Tente de novo ou importe o arquivo baixado do portal.")
+    if setor == "escolas":
+        ano = ano or (date.today().year - 1)
+        ultimo_erro = None
+        for tentativa in (ano, ano - 1):
+            url = ("https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_" +
+                   str(tentativa) + ".zip")
+            try:
+                dados = _baixar_url(url, baixar)
+                arquivo = zipfile.ZipFile(io.BytesIO(dados))
+                nomes = [n for n in arquivo.namelist()
+                         if n.lower().endswith(".csv") and "ed_basica" in n.lower()]
+                if not nomes:
+                    nomes = [n for n in arquivo.namelist() if n.lower().endswith(".csv")]
+                if not nomes:
+                    raise ValueError("arquivo do Inep sem planilha dentro")
+                conteudo = arquivo.read(nomes[0])
+                return importar_base_oficial(con, setor, conteudo, estado, cidade,
+                                             fonte_data="Censo Escolar " + str(tentativa))
+            except Exception as erro:
+                ultimo_erro = erro
+        raise ValueError("A fonte do Inep não respondeu agora: " + str(ultimo_erro) +
+                         ". Baixe o arquivo no Catálogo de Escolas ou nos microdados "
+                         "e importe aqui, o caminho de importação funciona igual.")
+    raise ValueError("Setor desconhecido: " + str(setor))
+
+
+def listar_base_oficial(con, setor, estado="", cidade="", bairro="", grupo="", busca=""):
+    consulta = "SELECT * FROM bases_oficiais WHERE setor = ? AND situacao = 'ativa'"
+    valores = [setor]
+    for coluna, filtro in (("estado", estado), ("cidade", cidade),
+                           ("bairro", bairro), ("grupo", grupo)):
+        if filtro:
+            consulta += " AND lower(" + coluna + ") = lower(?)"
+            valores.append(filtro)
+    if busca:
+        consulta += " AND lower(nome) LIKE lower(?)"
+        valores.append("%" + busca + "%")
+    consulta += " ORDER BY grupo, bairro, nome"
+    return con.execute(consulta, valores).fetchall()
+
+
+def resumo_bases_oficiais(con):
+    resumo = {}
+    for setor in SETORES_OFICIAIS:
+        linhas = con.execute(
+            "SELECT grupo, COUNT(*) c FROM bases_oficiais WHERE setor = ? "
+            "AND situacao = 'ativa' GROUP BY grupo", (setor,)).fetchall()
+        resumo[setor] = {l["grupo"]: l["c"] for l in linhas}
+        resumo[setor]["total"] = sum(l["c"] for l in linhas)
+    return resumo
+
+
+def exportar_base_fatiada(con, setor, estado="", cidade=""):
+    """Arquivo fatiado para a pessoa levar para a pagina do GitHub."""
+    linhas = listar_base_oficial(con, setor, estado, cidade)
+    saida = io.StringIO()
+    escritor = csv.writer(saida, delimiter=";")
+    escritor.writerow(["setor", "codigo_fonte", "nome", "cnpj", "telefone", "email",
+                       "endereco", "estado", "cidade", "bairro", "grupo", "detalhe",
+                       "situacao", "fonte", "fonte_data"])
+    for l in linhas:
+        escritor.writerow([l["setor"], l["codigo_fonte"], l["nome"], l["cnpj"],
+                           l["telefone"], l["email"], l["endereco"], l["estado"],
+                           l["cidade"], l["bairro"], l["grupo"], l["detalhe"],
+                           l["situacao"], l["fonte"], l["fonte_data"]])
+    return saida.getvalue()
+
+
+def entrar_base_no_crm(con, item_id, oferta=""):
+    """
+    Um toque: item da base oficial nasce no funil do CRM proprio, com fonte
+    rotulada e marca de esta na base oficial e nao esta no Google, porque
+    nao ha ficha do Google ligada a ele. So entra ativa.
+    """
+    item = con.execute("SELECT * FROM bases_oficiais WHERE id = ?", (item_id,)).fetchone()
+    if not item:
+        raise ValueError("Item da base oficial não encontrado.")
+    if item["situacao"] != "ativa":
+        raise ValueError("Só entra empresa ativa. Este item está " + item["situacao"] + ".")
+    setor = SETORES_OFICIAIS[item["setor"]]
+    empresa = {
+        "codigo_lugar": "base-" + item["setor"] + "-" + str(item["codigo_fonte"]),
+        "nome": item["nome"], "telefone": item["telefone"], "site": "",
+        "email": item["email"], "instagram": "", "facebook": "",
+        "endereco": item["endereco"],
+        "categoria": setor["rotulo"] + " | " + item["grupo"] + " | " + item["detalhe"],
+        "avaliacao": None, "qtd_avaliacoes": None, "link_maps": "",
+        "etiquetas": "base oficial, " + item["setor"] + ", " + item["grupo"].lower() +
+                     ", sem ficha no Google",
+    }
+    empresa_id, criado = entrar_no_funil(
+        con, empresa, item["estado"], item["cidade"], item["bairro"] or "sem bairro na base",
+        setor["nicho"], oferta or "presença no Google, site e marketing")
+    con.execute("UPDATE empresas SET origem = ?, cnpj = COALESCE(NULLIF(cnpj, ''), ?) "
+                "WHERE id = ?",
+                ("Base oficial: " + item["fonte"] + " (" + (item["fonte_data"] or "") + ")",
+                 item["cnpj"] or None, empresa_id))
+    registrar(con, empresa_id,
+              "Entrou da base oficial separada de " + setor["rotulo"].lower() +
+              " (" + item["grupo"] + "), fonte: " + item["fonte"] +
+              ". Está na base oficial e não está no Google: nenhuma ficha ligada ainda.")
+    con.commit()
+    return empresa_id, criado
+
+
 def copia_seguranca(con):
     """Cópia de segurança dos dados com um toque, em texto guardável."""
     return {
@@ -866,6 +1264,7 @@ def copia_seguranca(con):
         "historico": [dict(l) for l in con.execute("SELECT * FROM historico ORDER BY id")],
         "lotes": [dict(l) for l in con.execute("SELECT * FROM lotes ORDER BY id")],
         "modelos_mensagem": [dict(l) for l in con.execute("SELECT * FROM modelos_mensagem")],
+        "bases_oficiais": [dict(l) for l in con.execute("SELECT * FROM bases_oficiais ORDER BY id")],
     }
 
 
@@ -876,9 +1275,9 @@ def restaurar_copia(con, dados):
     if not isinstance(dados, dict) or dados.get("ferramenta") != "MAPro":
         raise ValueError("Este arquivo não é uma cópia de segurança do MAPro.")
     with con:
-        for tabela in ("historico", "lotes", "modelos_mensagem", "empresas"):
+        for tabela in ("historico", "lotes", "modelos_mensagem", "empresas", "bases_oficiais"):
             con.execute("DELETE FROM " + tabela)
-        for tabela in ("empresas", "historico", "lotes", "modelos_mensagem"):
+        for tabela in ("empresas", "historico", "lotes", "modelos_mensagem", "bases_oficiais"):
             colunas = [l[1] for l in con.execute("PRAGMA table_info(" + tabela + ")")]
             for linha in dados.get(tabela, []):
                 campos = [c for c in colunas if c in linha]
@@ -1425,7 +1824,7 @@ PROVA = [
 
 def limpar_tudo(con):
     """Volta ao zerado: apaga empresas, historico e lotes guardados."""
-    for tabela in ("historico", "empresas", "lotes"):
+    for tabela in ("historico", "empresas", "lotes", "bases_oficiais"):
         con.execute("DELETE FROM " + tabela)
     con.commit()
     return {"limpo": True}
@@ -1752,6 +2151,56 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         "<li>Bairro que mais rende: " + esc(rende.get("bairro") or "ainda nenhum") +
         " (" + str(rende.get("clientes") or 0) + " cliente(s), " +
         str(rende.get("responderam") or 0) + " resposta(s))</li></ul></section>")
+    resumo_bases = resumo_bases_oficiais(con)
+    blocos_bases = []
+    for chave_setor, setor in SETORES_OFICIAIS.items():
+        contagens = ", ".join(g + ": " + str(resumo_bases[chave_setor].get(g, 0))
+                              for g in setor["grupos"])
+        itens_base = listar_base_oficial(con, chave_setor)[:60]
+        cartoes_base = "".join(
+            '<article class="empresa"><h3>' + esc(i["nome"]) +
+            '<span class="selo prova">' + esc(i["grupo"]) + "</span></h3>"
+            '<div class="linha-local">' + esc(", ".join(x for x in
+                [i["endereco"], i["bairro"], i["cidade"], i["estado"]] if x)) + "</div>"
+            '<div class="sinais"><span class="sinal nao">✕ Sem Instagram</span>'
+            '<span class="sinal ' + ("tem\">✓ WhatsApp" if parece_celular(i["telefone"])
+                                    else "nao\">✕ Sem WhatsApp") + "</span>"
+            '<span class="sinal nao">✕ Sem site</span>'
+            '<span class="sinal pontos">Está na base oficial e não está no Google</span></div>'
+            "<p>" + esc(i["detalhe"]) + " | Fonte: " + esc(i["fonte"]) +
+            " (" + esc(i["fonte_data"]) + ")</p>"
+            '<form method="post" action="/base-entrar">'
+            '<input type="hidden" name="id" value="' + str(i["id"]) + '">'
+            '<button type="submit">Entrar no CRM</button></form></article>'
+            for i in itens_base) or ('<p class="limite-mapa">Nada guardado ainda nesta lista. '
+                                     'Baixe o recorte da sua cidade ou importe o arquivo fatiado.</p>')
+        blocos_bases.append(
+            '<section class="painel"><h3>' + setor["rotulo"] + " (" +
+            str(resumo_bases[chave_setor]["total"]) + " guardados)</h3>"
+            "<p>Separados: " + esc(contagens) + ". Fonte oficial: " + esc(setor["fonte"]) +
+            '. <a href="' + setor["pagina"] + '" target="_blank" rel="noopener">Abrir a fonte</a> | '
+            '<a href="/base.csv?setor=' + chave_setor + '">Baixar arquivo fatiado para a página do GitHub</a></p>'
+            '<form class="garimpo" method="post" action="/base-baixar">'
+            '<input type="hidden" name="setor" value="' + chave_setor + '">'
+            '<label>Estado<input name="estado" placeholder="exemplo: MG" required></label>'
+            '<label>Cidade<input name="cidade" placeholder="exemplo: Belo Horizonte" required></label>'
+            '<button type="submit">Baixar da fonte oficial e fatiar</button></form>'
+            '<details><summary>Importar arquivo fatiado desta lista</summary>'
+            '<form method="post" action="/base-importar">'
+            '<input type="hidden" name="setor" value="' + chave_setor + '">'
+            '<label>Estado do recorte <input name="estado"></label> '
+            '<label>Cidade do recorte <input name="cidade"></label><br>'
+            '<textarea name="conteudo" rows="5" style="width:100%" '
+            'placeholder="Cole aqui o conteúdo do arquivo da fonte oficial"></textarea><br>'
+            '<button type="submit">Importar sem misturar</button></form></details>' +
+            cartoes_base + "</section>")
+    bases_html = ('<section class="painel"><h2>Bases oficiais, tudo separado</h2>'
+                  "<p>Três listas separadas e nunca misturadas: postos pela ANP, escolas pelo "
+                  "Inep e hospitais pelo CNES. A base nacional é grande demais para a página "
+                  "do GitHub: aqui o aplicativo baixa a fonte oficial gratuita, fatia por "
+                  "estado e cidade e guarda local, só com você. Item que entra no CRM nasce "
+                  "no funil com fonte rotulada, Google de um lado e Receita do outro quando "
+                  "consultar o CNPJ. Só entra ativa.</p></section>" + "".join(blocos_bases))
     ferramentas_html = """<section class="painel"><h2>Ferramentas do usuário</h2>
 <p><a class="botao-link" href="/copia.json">Baixar cópia de segurança</a>
 <a class="botao-link" href="/atualizacao">Conferir atualização</a>
@@ -1948,7 +2397,7 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <section class="painel"><h2>CRM próprio: funil que arrasta para o lado</h2>
 <p>Arraste o cartão para outra etapa. Fica guardado.</p></section>
 <main class="funil" id="funil">""" + colunas + """</main>
-""" + fora_html + agenda_html + relatorio_html + ferramentas_html + lotes_html + """
+""" + fora_html + agenda_html + relatorio_html + bases_html + ferramentas_html + lotes_html + """
 <script>
 function mascararCnpj(v){var d=v.replace(/\\D/g,"").slice(0,14);var s=d.slice(0,2);if(d.length>2)s+="."+d.slice(2,5);if(d.length>5)s+="."+d.slice(5,8);if(d.length>8)s+="/"+d.slice(8,12);if(d.length>12)s+="-"+d.slice(12,14);return s;}
 function apontarMapa(cartao, ev){
@@ -2085,6 +2534,21 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(json.dumps([dict(l) for l in linhas], ensure_ascii=False),
                            "application/json; charset=utf-8")
             return
+        if partes.path == "/base.csv":
+            q = parse_qs(partes.query)
+            con = conectar()
+            conteudo = exportar_base_fatiada(con, q.get("setor", ["postos"])[0],
+                                             q.get("estado", [""])[0], q.get("cidade", [""])[0])
+            con.close()
+            dados = conteudo.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             'attachment; filename="mapro-base-fatiada.csv"')
+            self.send_header("Content-Length", str(len(dados)))
+            self.end_headers()
+            self.wfile.write(dados)
+            return
         if partes.path == "/copia.json":
             con = conectar()
             conteudo = json.dumps(copia_seguranca(con), ensure_ascii=False, indent=2)
@@ -2181,6 +2645,29 @@ class Manipulador(BaseHTTPRequestHandler):
             try:
                 salvar_modelo(con, campo("nicho"), campo("texto"))
                 aviso = "Modelo de mensagem guardado para o nicho " + campo("nicho") + "."
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/base-baixar":
+            try:
+                resumo = baixar_base_oficial(con, campo("setor"), campo("estado"), campo("cidade"))
+                aviso = ("Base oficial baixada e fatiada: " + str(resumo["guardadas"]) +
+                         " guardadas no recorte, " + str(resumo["novas"]) + " novas, " +
+                         str(resumo["fora_por_situacao"]) + " fora por situação.")
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/base-importar":
+            try:
+                resumo = importar_base_oficial(con, campo("setor"), campo("conteudo"),
+                                               campo("estado"), campo("cidade"))
+                aviso = ("Arquivo importado sem misturar: " + str(resumo["guardadas"]) +
+                         " guardadas, " + str(resumo["novas"]) + " novas.")
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/base-entrar":
+            try:
+                _, criado = entrar_base_no_crm(con, int(campo("id")))
+                aviso = ("Item da base oficial entrou no CRM." if criado else
+                         "Já estava no CRM, não duplicou.")
             except ValueError as erro:
                 aviso = str(erro)
         elif self.path == "/prova":

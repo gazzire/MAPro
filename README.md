@@ -304,3 +304,17 @@ Limites: a coleta de verdade no Google roda no aplicativo local, na máquina da 
 ## Seus dados ficam só com você
 
 Na página, empresas, etapas do CRM, CNPJ consultado, etiquetas, responsável, próxima ação, histórico, tema e garimpo montado ficam guardados no navegador daquela pessoa e voltam ao reabrir, sem conta e sem servidor recebendo dado. No aplicativo local, tudo fica no banco da máquina dela. Cada um com os seus dados, ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.
+
+## Bases oficiais, tudo separado
+
+A aba **Bases oficiais** traz três listas separadas e nunca misturadas, cada uma com sua fonte oficial gratuita:
+
+- **Postos de gasolina**, pela ANP, separados por bandeira, com **bandeira branca** como categoria própria, Vibra, Ipiranga, Raízen e outras bandeiras. Na Receita, a atividade é a 4731-8/00.
+- **Escolas**, pelo Inep, Censo Escolar e Catálogo de Escolas, públicas e particulares separadas, municipal, estadual e federal dentro da pública, com etapa de ensino.
+- **Hospitais**, pelo CNES do Ministério da Saúde, públicos, filantrópicos e particulares separados, com leitos e UTI.
+
+A base nacional é grande demais para a página do GitHub. O desenho é simples: o aplicativo local baixa a fonte oficial, fatia por estado e cidade e guarda local, só com você. A página do GitHub importa o arquivo fatiado que a pessoa baixar e trabalha igual, com instrução curta dentro da aba.
+
+Item de base oficial entra no CRM próprio com um toque, nasce no funil com fonte rotulada, Google de um lado e Receita do outro quando consultar o CNPJ, sinais de Instagram, WhatsApp, site e pontuação na frente, e marca de **está na base oficial e não está no Google** quando não há ficha ligada. MEI continua separado de empresa e só entra ativa.
+
+Fontes: [ANP, revendedores de combustíveis](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos), [Inep, Catálogo de Escolas](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas) e [CNES, dados abertos do SUS](https://dadosabertos.saude.gov.br/dataset?tags=CNES). Se uma fonte não responder, o MAPro declara o limite e o caminho de importação do arquivo continua funcionando.

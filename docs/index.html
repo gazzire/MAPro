@@ -165,6 +165,7 @@
     <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Garimpo</button>
     <button type="button" data-ir="mapa" role="tab" aria-selected="false">Mapa e empresas</button>
     <button type="button" data-ir="crm" role="tab" aria-selected="false">CRM</button>
+    <button type="button" data-ir="bases" role="tab" aria-selected="false">Bases oficiais</button>
     <button type="button" data-ir="agenda" role="tab" aria-selected="false">Agenda</button>
     <button type="button" data-ir="relatorio" role="tab" aria-selected="false">Relatório</button>
     <button type="button" data-ir="ferramentas" role="tab" aria-selected="false">Ferramentas</button>
@@ -217,6 +218,18 @@
       <label>Etiqueta<input id="fEtiqueta"></label>
       <label>Responsável<input id="fResponsavel"></label>
     </div>
+  </section>
+
+  <section class="cartao" data-aba="bases" hidden>
+    <h2>Bases oficiais, tudo separado</h2>
+    <p class="sub">Três listas separadas e nunca misturadas: <strong>postos pela ANP</strong>, <strong>escolas pelo Inep</strong> e <strong>hospitais pelo CNES</strong>. A base nacional é grande demais para esta página: baixe o recorte da sua cidade no aplicativo local, ou o arquivo fatiado da fonte oficial, cole aqui e trabalhe igual. Tudo fica guardado só no seu navegador, ninguém vê nada de ninguém. Só entra ativa, e item que entra no CRM nasce no funil com fonte rotulada.</p>
+    <div class="filtros">
+      <label>Estado<input id="baseEstado" placeholder="exemplo: MG"></label>
+      <label>Cidade<input id="baseCidade" placeholder="exemplo: Belo Horizonte"></label>
+      <label>Bairro<input id="baseBairro" placeholder="exemplo: Savassi"></label>
+      <label>Buscar nome<input id="baseBusca" placeholder="nome"></label>
+    </div>
+    <div id="basesOficiais"></div>
   </section>
 
   <section class="cartao" data-aba="agenda" hidden>
@@ -309,7 +322,7 @@ var PROVA = [
   {id:"prova-005",nome:"OrthoKids BH (prova)",telefone:"(31) 3333-5005",site:"https://orthokidsbh.com.br",email:"",instagram:"@orthokidsbh",facebook:"",endereco:"Av. do Contorno, 1500, Lourdes",categoria:"Ortodontia",avaliacao:4.9,qtd:320,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:true,horario:"Aberto até às 19h (prova)",anuncia:true,etiquetas:"prioridade",responsavel:"André",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
   {id:"prova-006",nome:"Sorriso Fácil Lourdes (prova)",telefone:"(31) 95432-6006",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Marília de Dirceu, 80, Lourdes",categoria:"Dentista",avaliacao:4.1,qtd:9,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"}
 ];
-var VERSAO = "1.1.0";
+var VERSAO = "1.2.0";
 var EMPRESAS = [];
 try {
   var guardadas = JSON.parse(localStorage.getItem("mapro-empresas-completo") || "null");
@@ -943,7 +956,7 @@ try{
 document.getElementById("copia").addEventListener("click", function(){
   var modelos = {};
   try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
-  var conteudo = JSON.stringify({ferramenta:"MAPro",versao:VERSAO,empresas:EMPRESAS,modelos:modelos}, null, 2);
+  var conteudo = JSON.stringify({ferramenta:"MAPro",versao:VERSAO,empresas:EMPRESAS,modelos:modelos,bases:BASES}, null, 2);
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([conteudo], {type:"application/json"}));
   a.download = "mapro-copia-seguranca.json";
@@ -954,6 +967,7 @@ document.getElementById("restaurar").addEventListener("click", function(){
     var dados = JSON.parse(document.getElementById("restaurarTexto").value);
     if(dados.ferramenta!=="MAPro" || !dados.empresas) throw new Error("não é cópia do MAPro");
     EMPRESAS = dados.empresas;
+    if(dados.bases){ BASES = dados.bases; salvarBases(); desenharBases(); }
     try{ localStorage.setItem("mapro-modelos", JSON.stringify(dados.modelos||{})); }catch(err){}
     salvarEmpresas(); desenharTudo();
     document.getElementById("restaurarRecado").textContent = "Cópia restaurada: "+EMPRESAS.length+" empresas.";
@@ -1029,6 +1043,8 @@ document.getElementById("limparTudo").addEventListener("click", function(){
     localStorage.removeItem("mapro-empresas-completo");
     localStorage.removeItem("mapro-etapas");
     localStorage.removeItem("mapro-garimpo");
+    localStorage.removeItem("mapro-bases-oficiais");
+    BASES = {postos:[],escolas:[],hospitais:[]}; desenharBases();
   }catch(err){}
   document.getElementById("mapa").src = "about:blank";
   document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.";
@@ -1037,7 +1053,192 @@ document.getElementById("limparTudo").addEventListener("click", function(){
   desenharTudo();
   mostrarAba("garimpo");
 });
+/* Bases oficiais separadas: postos ANP, escolas Inep, hospitais CNES. */
+var SETORES = {
+  postos:{rotulo:"Postos de gasolina",nicho:"posto de gasolina",
+    fonte:"ANP, dados cadastrais dos revendedores varejistas de combustíveis automotivos",
+    pagina:"https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos",
+    grupos:["Bandeira branca","Vibra","Ipiranga","Raízen","Outras bandeiras"]},
+  escolas:{rotulo:"Escolas",nicho:"escola",
+    fonte:"Inep, Censo Escolar da Educação Básica e Catálogo de Escolas",
+    pagina:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas",
+    grupos:["Pública municipal","Pública estadual","Pública federal","Particular"]},
+  hospitais:{rotulo:"Hospitais",nicho:"hospital",
+    fonte:"CNES, Ministério da Saúde, dados abertos de hospitais e leitos",
+    pagina:"https://dadosabertos.saude.gov.br/dataset?tags=CNES",
+    grupos:["Público","Filantrópico","Particular"]}
+};
+var BASES = {postos:[],escolas:[],hospitais:[]};
+try{ var basesGuardadas = JSON.parse(localStorage.getItem("mapro-bases-oficiais")||"null");
+  if(basesGuardadas) BASES = basesGuardadas; }catch(err){}
+function salvarBases(){ try{ localStorage.setItem("mapro-bases-oficiais", JSON.stringify(BASES)); }catch(err){} }
+function classificarBandeira(v){ var t=normalizar(v);
+  if(!t || t.indexOf("branca")>-1) return "Bandeira branca";
+  if(t.indexOf("vibra")>-1 || t.indexOf("petrobras")>-1) return "Vibra";
+  if(t.indexOf("ipiranga")>-1) return "Ipiranga";
+  if(t.indexOf("raizen")>-1 || t.indexOf("shell")>-1) return "Raízen";
+  return "Outras bandeiras"; }
+function classificarEscola(v){ var t=normalizar(v);
+  if(t==="1" || t.indexOf("federal")>-1) return "Pública federal";
+  if(t==="2" || t.indexOf("estadual")>-1) return "Pública estadual";
+  if(t==="3" || t.indexOf("municipal")>-1) return "Pública municipal";
+  return "Particular"; }
+function classificarHospital(v){ var t=normalizar(v);
+  if(t.indexOf("filantrop")>-1) return "Filantrópico";
+  if(t.indexOf("public")>-1) return "Público";
+  return "Particular"; }
+function lerCsvOficial(texto){
+  var linhas=[], atual=[], campo="", aspas=false, i, c;
+  var delim = (texto.split(/\r?\n/)[0].split(";").length >= texto.split(/\r?\n/)[0].split(",").length) ? ";" : ",";
+  for(i=0;i<texto.length;i++){ c=texto[i];
+    if(aspas){ if(c==='"'){ if(texto[i+1]==='"'){ campo+='"'; i++; } else aspas=false; } else campo+=c; }
+    else if(c==='"') aspas=true;
+    else if(c===delim){ atual.push(campo); campo=""; }
+    else if(c==="\n" || c==="\r"){ if(c==="\r" && texto[i+1]==="\n") i++;
+      atual.push(campo); campo=""; if(atual.join("").trim()) linhas.push(atual); atual=[]; }
+    else campo+=c; }
+  atual.push(campo); if(atual.join("").trim()) linhas.push(atual);
+  if(linhas.length<2) return [];
+  var cab=linhas[0].map(function(x){ return normalizar(x).replace(/ /g,"_"); });
+  return linhas.slice(1).map(function(valores){ var o={};
+    cab.forEach(function(chave,j){ o[chave]=(valores[j]||"").trim(); }); return o; });
+}
+function campoOficial(o, nomes){ for(var i=0;i<nomes.length;i++){
+  var chave=normalizar(nomes[i]).replace(/ /g,"_");
+  if(o[chave]) return o[chave]; } return ""; }
+function normalizarItemOficial(setor, o){
+  if(o.setor && o.nome && o.grupo) return {codigo:o.codigo_fonte||o.codigo||o.nome,nome:o.nome,
+    cnpj:soDigitos(o.cnpj),telefone:o.telefone||"",email:o.email||"",endereco:o.endereco||"",
+    estado:(o.estado||"").toUpperCase(),cidade:o.cidade||"",bairro:o.bairro||"",grupo:o.grupo,
+    detalhe:o.detalhe||"",situacao:o.situacao||"ativa",fonte:o.fonte||SETORES[setor].fonte,
+    fonteData:o.fonte_data||""};
+  if(setor==="postos"){ var bandeira=campoOficial(o,["distribuidora","bandeira","marca"]);
+    return {codigo:campoOficial(o,["codigoSIMP","codigo_simp","cnpj"]),
+      nome:campoOficial(o,["razaoSocial","razao_social","nome"]),
+      cnpj:soDigitos(campoOficial(o,["cnpj"])),telefone:campoOficial(o,["telefone"]),
+      email:campoOficial(o,["email"]),endereco:campoOficial(o,["endereco","logradouro"]),
+      estado:campoOficial(o,["uf","estado"]).toUpperCase(),
+      cidade:campoOficial(o,["municipio","cidade"]),bairro:campoOficial(o,["bairro"]),
+      grupo:classificarBandeira(bandeira),
+      detalhe:"Bandeira: "+(bandeira||"branca")+" | Atividade na Receita: 4731-8/00",
+      situacao:"ativa",fonte:SETORES.postos.fonte,fonteData:""}; }
+  if(setor==="escolas"){ var sit=campoOficial(o,["TP_SITUACAO_FUNCIONAMENTO","situacao"]);
+    var etapas=[]; [["Educação infantil","IN_INF"],["Ensino fundamental","IN_FUND"],
+      ["Ensino médio","IN_MED"],["EJA","IN_EJA"]].forEach(function(par){
+      if(campoOficial(o,[par[1]])==="1") etapas.push(par[0]); });
+    var etapaTexto=campoOficial(o,["etapa","etapas"]); if(etapaTexto) etapas.push(etapaTexto);
+    return {codigo:campoOficial(o,["CO_ENTIDADE","codigo_inep","codigo"]),
+      nome:campoOficial(o,["NO_ENTIDADE","nome","nome_escola"]),
+      cnpj:soDigitos(campoOficial(o,["cnpj"])),telefone:campoOficial(o,["NU_TELEFONE","telefone"]),
+      email:campoOficial(o,["email"]),
+      endereco:[campoOficial(o,["DS_ENDERECO","endereco"]),campoOficial(o,["NU_ENDERECO","numero"])].filter(Boolean).join(", "),
+      estado:campoOficial(o,["SG_UF","uf","estado"]).toUpperCase(),
+      cidade:campoOficial(o,["NO_MUNICIPIO","municipio","cidade"]),
+      bairro:campoOficial(o,["NO_BAIRRO","bairro"]),
+      grupo:classificarEscola(campoOficial(o,["TP_DEPENDENCIA","dependencia","rede","categoria_administrativa"])),
+      detalhe:"Etapas: "+(etapas.join(", ")||"não informada na base"),
+      situacao:(!sit||sit==="1"||normalizar(sit).indexOf("ativ")>-1)?"ativa":"paralisada",
+      fonte:SETORES.escolas.fonte,fonteData:""}; }
+  var motivo=campoOficial(o,["MOTIVO_DESABILITACAO","motivo_desabilitacao"]);
+  return {codigo:campoOficial(o,["CNES","codigo_cnes","codigo"]),
+    nome:campoOficial(o,["NOME_ESTABELECIMENTO","nome"]),
+    cnpj:soDigitos(campoOficial(o,["cnpj"])),telefone:campoOficial(o,["NU_TELEFONE","telefone"]),
+    email:campoOficial(o,["NO_EMAIL","email"]),
+    endereco:[campoOficial(o,["NO_LOGRADOURO","endereco"]),campoOficial(o,["NU_ENDERECO","numero"])].filter(Boolean).join(", "),
+    estado:campoOficial(o,["UF","estado"]).toUpperCase(),
+    cidade:campoOficial(o,["MUNICIPIO","cidade"]),bairro:campoOficial(o,["NO_BAIRRO","bairro"]),
+    grupo:classificarHospital(campoOficial(o,["DESC_NATUREZA_JURIDICA","natureza","natureza_juridica"])),
+    detalhe:"Leitos: "+(campoOficial(o,["LEITOS_EXISTENTES","leitos"])||"0")+
+      " | UTI: "+(campoOficial(o,["UTI_TOTAL_EXIST","uti"])||"0"),
+    situacao:motivo?"desativada":"ativa",fonte:SETORES.hospitais.fonte,
+    fonteData:campoOficial(o,["COMP","competencia"])};
+}
+function importarBaseOficial(setor, texto){
+  var linhas=lerCsvOficial(texto), novas=0, fora=0;
+  if(setor==="hospitais"){ var recentes={};
+    linhas.forEach(function(o){ var cod=campoOficial(o,["CNES","codigo_cnes","codigo_fonte","codigo"]);
+      var comp=campoOficial(o,["COMP","competencia","fonte_data"]);
+      if(!recentes[cod] || comp>recentes[cod].comp) recentes[cod]={comp:comp,linha:o}; });
+    linhas=Object.keys(recentes).map(function(k){ return recentes[k].linha; }); }
+  linhas.forEach(function(o){ var item=normalizarItemOficial(setor,o);
+    if(!item.nome) return;
+    if(item.situacao!=="ativa"){ fora++; return; }
+    var codigo=item.codigo||normalizar(item.nome)+"-"+normalizar(item.cidade);
+    var existe=BASES[setor].some(function(x){ return x.codigo===codigo; });
+    if(!existe){ item.codigo=codigo; BASES[setor].push(item); novas++; } });
+  salvarBases(); desenharBases();
+  return {novas:novas,fora:fora,total:BASES[setor].length};
+}
+function entrarBaseNoCrm(setor, codigo){
+  var item=null; BASES[setor].forEach(function(x){ if(x.codigo===codigo) item=x; });
+  if(!item || item.situacao!=="ativa") return false;
+  var id="base-"+setor+"-"+codigo;
+  if(EMPRESAS.some(function(e){ return e.id===id; })) return false;
+  EMPRESAS.push({id:id,nome:item.nome,telefone:item.telefone||"",site:"",email:item.email||"",
+    instagram:"",facebook:"",endereco:item.endereco||"",
+    categoria:SETORES[setor].rotulo+" | "+item.grupo+" | "+item.detalhe,
+    avaliacao:null,qtd:0,estado:item.estado,cidade:item.cidade,
+    bairro:item.bairro||"sem bairro na base",nicho:SETORES[setor].nicho,
+    naoAbordar:false,horario:"",anuncia:false,
+    etiquetas:"base oficial, "+setor+", "+item.grupo.toLowerCase()+", sem ficha no Google",
+    responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo",cnpj:item.cnpj||"",
+    origem:"Base oficial: "+item.fonte,
+    historico:["Entrou da base oficial separada de "+SETORES[setor].rotulo.toLowerCase()+
+      " ("+item.grupo+"). Está na base oficial e não está no Google: nenhuma ficha ligada ainda."]});
+  salvarEmpresas(); desenharTudo();
+  return true;
+}
+function desenharBases(){
+  var alvo=document.getElementById("basesOficiais"); if(!alvo) return;
+  var fEstado=normalizar(document.getElementById("baseEstado").value);
+  var fCidade=normalizar(document.getElementById("baseCidade").value);
+  var fBairro=normalizar(document.getElementById("baseBairro").value);
+  var fBusca=normalizar(document.getElementById("baseBusca").value);
+  alvo.innerHTML=Object.keys(SETORES).map(function(setor){
+    var info=SETORES[setor];
+    var contagens=info.grupos.map(function(g){ return g+": "+
+      BASES[setor].filter(function(x){ return x.grupo===g; }).length; }).join(", ");
+    var itens=BASES[setor].filter(function(x){
+      return (!fEstado||normalizar(x.estado)===fEstado) &&
+             (!fCidade||normalizar(x.cidade)===fCidade) &&
+             (!fBairro||normalizar(x.bairro)===fBairro) &&
+             (!fBusca||normalizar(x.nome).indexOf(fBusca)>-1); }).slice(0,60);
+    var cartoes=itens.map(function(x){
+      return '<article class="empresa"><h3>'+esc(x.nome)+
+        ' <span class="selo prova">'+esc(x.grupo)+'</span></h3>'+
+        '<div class="linha-local">'+esc([x.endereco,x.bairro,x.cidade,x.estado].filter(Boolean).join(", "))+'</div>'+
+        '<div class="sinais">'+sinal(false,"Instagram","Sem Instagram")+
+        sinal(ehCelular(x.telefone),"WhatsApp","Sem WhatsApp")+
+        sinal(false,"Site","Sem site")+
+        '<span class="sinal pontos">Está na base oficial e não está no Google</span></div>'+
+        '<p class="sub">'+esc(x.detalhe)+' | Fonte: '+esc(x.fonte)+
+        (x.fonteData?' ('+esc(x.fonteData)+')':'')+'</p>'+
+        '<button class="botao forte" type="button" data-base-entrar="'+setor+'" data-codigo="'+esc(x.codigo)+'">Entrar no CRM</button></article>';
+    }).join("") || '<p class="sub">Nada guardado ainda nesta lista. Cole o arquivo fatiado abaixo.</p>';
+    return '<section><h3>'+info.rotulo+' ('+BASES[setor].length+' guardados)</h3>'+
+      '<p class="sub">Separados: '+esc(contagens)+'. Fonte oficial: '+esc(info.fonte)+
+      '. <a href="'+info.pagina+'" target="_blank" rel="noopener">Abrir a fonte</a></p>'+
+      '<details><summary>Importar arquivo fatiado desta lista</summary>'+
+      '<textarea id="baseTexto-'+setor+'" rows="5" style="width:100%" placeholder="Cole aqui o conteúdo do arquivo fatiado, baixado no aplicativo local ou na fonte oficial"></textarea>'+
+      '<button class="botao" type="button" data-base-importar="'+setor+'">Importar sem misturar</button> '+
+      '<span id="baseRecado-'+setor+'"></span></details>'+cartoes+'</section>';
+  }).join("");
+  alvo.querySelectorAll("[data-base-importar]").forEach(function(botao){
+    botao.addEventListener("click", function(){ var setor=botao.getAttribute("data-base-importar");
+      var r=importarBaseOficial(setor, document.getElementById("baseTexto-"+setor).value);
+      document.getElementById("baseRecado-"+setor).textContent=
+        r.novas+" novas guardadas, "+r.fora+" fora por situação, total "+r.total+"."; }); });
+  alvo.querySelectorAll("[data-base-entrar]").forEach(function(botao){
+    botao.addEventListener("click", function(){
+      var entrou=entrarBaseNoCrm(botao.getAttribute("data-base-entrar"), botao.getAttribute("data-codigo"));
+      botao.textContent=entrou?"Entrou no CRM":"Já está no CRM"; }); });
+}
+["baseEstado","baseCidade","baseBairro","baseBusca"].forEach(function(id){
+  var campo=document.getElementById(id);
+  if(campo){ campo.addEventListener("input", desenharBases); } });
+
 desenharTudo();
+desenharBases();
 function mostrarAba(nome){
   document.querySelectorAll("[data-aba]").forEach(function(sec){
     sec.hidden = sec.getAttribute("data-aba") !== nome;
@@ -1062,7 +1263,7 @@ document.getElementById("abas").addEventListener("keydown", function(ev){
   mostrarAba(botoes[proximo].getAttribute("data-ir"));
 });
 var abaInicial = (location.hash || "#garimpo").slice(1);
-if(["garimpo","mapa","crm","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
+if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
 </script>
 </body>

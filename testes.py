@@ -659,6 +659,112 @@ def main():
                  "Mensagem preparada")))
 
 
+    # Bases oficiais separadas: postos, escolas, hospitais, nunca misturadas
+    conferir("bandeira branca e categoria propria",
+             gleads.classificar_bandeira("BANDEIRA BRANCA") == "Bandeira branca"
+             and gleads.classificar_bandeira("") == "Bandeira branca"
+             and gleads.classificar_bandeira("VIBRA") == "Vibra"
+             and gleads.classificar_bandeira("RAIZEN") == "Raízen"
+             and gleads.classificar_bandeira("ALE") == "Outras bandeiras")
+    conferir("escola publica e particular separadas",
+             gleads.classificar_escola("3") == "Pública municipal"
+             and gleads.classificar_escola("2") == "Pública estadual"
+             and gleads.classificar_escola("1") == "Pública federal"
+             and gleads.classificar_escola("4") == "Particular")
+    conferir("hospital publico filantropico e particular separados",
+             gleads.classificar_hospital("HOSPITAL_PÚBLICO") == "Público"
+             and gleads.classificar_hospital("HOSPITAL_FILANTRÓPICO") == "Filantrópico"
+             and gleads.classificar_hospital("HOSPITAL_PRIVADO") == "Particular")
+    anp_prova = json.dumps({"data": [
+        {"codigoSIMP": "1", "razaoSocial": "POSTO BRANCO LTDA", "cnpj": "11222333000181",
+         "endereco": "Rua A, 10", "bairro": "Savassi", "uf": "MG",
+         "municipio": "BELO HORIZONTE", "distribuidora": "BANDEIRA BRANCA"},
+        {"codigoSIMP": "2", "razaoSocial": "POSTO VIBRA LTDA", "cnpj": "11222333000262",
+         "endereco": "Rua B, 20", "bairro": "Lourdes", "uf": "MG",
+         "municipio": "BELO HORIZONTE", "distribuidora": "VIBRA"},
+        {"codigoSIMP": "3", "razaoSocial": "POSTO LONGE LTDA", "cnpj": "",
+         "endereco": "Rua C, 30", "bairro": "Centro", "uf": "SP",
+         "municipio": "SAO PAULO", "distribuidora": "IPIRANGA"}]})
+    resumo_postos = gleads.baixar_base_oficial(
+        con, "postos", "MG", "Belo Horizonte", baixar=lambda url: anp_prova.encode())
+    conferir("postos baixados e fatiados por estado e cidade",
+             resumo_postos["guardadas"] == 2
+             and gleads.resumo_bases_oficiais(con)["postos"]["Bandeira branca"] == 1
+             and gleads.resumo_bases_oficiais(con)["postos"]["Vibra"] == 1, resumo_postos)
+    escolas_csv = ("CO_ENTIDADE;NO_ENTIDADE;TP_DEPENDENCIA;TP_SITUACAO_FUNCIONAMENTO;"
+                   "SG_UF;NO_MUNICIPIO;NO_BAIRRO;DS_ENDERECO;IN_FUND;IN_MED\n"
+                   "31000001;ESCOLA MUNICIPAL TESTE;3;1;MG;BELO HORIZONTE;SAVASSI;Rua D, 40;1;0\n"
+                   "31000002;COLEGIO PARTICULAR TESTE;4;1;MG;BELO HORIZONTE;LOURDES;Rua E, 50;1;1\n"
+                   "31000003;ESCOLA PARALISADA TESTE;2;2;MG;BELO HORIZONTE;CENTRO;Rua F, 60;1;0\n")
+    resumo_escolas = gleads.importar_base_oficial(con, "escolas", escolas_csv, "MG", "Belo Horizonte")
+    conferir("escolas importadas, paralisada fora, publica e particular separadas",
+             resumo_escolas["guardadas"] == 2 and resumo_escolas["fora_por_situacao"] == 1
+             and gleads.resumo_bases_oficiais(con)["escolas"]["Pública municipal"] == 1
+             and gleads.resumo_bases_oficiais(con)["escolas"]["Particular"] == 1, resumo_escolas)
+    hospitais_csv = ('COMP,UF,MUNICIPIO,CNES,NOME_ESTABELECIMENTO,DESC_NATUREZA_JURIDICA,'
+                     'NO_LOGRADOURO,NU_ENDERECO,NO_BAIRRO,NU_TELEFONE,NO_EMAIL,'
+                     'LEITOS_EXISTENTES,UTI_TOTAL_EXIST,MOTIVO_DESABILITACAO\n'
+                     '202501,MG,BELO HORIZONTE,0000001,HOSPITAL PUBLICO TESTE,HOSPITAL_PÚBLICO,'
+                     'Rua G,70,Centro,3133330001,,100,10,\n'
+                     '202502,MG,BELO HORIZONTE,0000001,HOSPITAL PUBLICO TESTE,HOSPITAL_PÚBLICO,'
+                     'Rua G,70,Centro,3133330001,,120,12,\n'
+                     '202502,MG,BELO HORIZONTE,0000002,HOSPITAL FILANTROPICO TESTE,'
+                     'HOSPITAL_FILANTRÓPICO,Rua H,80,Savassi,3133330002,,80,8,\n'
+                     '202502,MG,BELO HORIZONTE,0000003,HOSPITAL PARTICULAR TESTE,'
+                     'HOSPITAL_PRIVADO,Rua I,90,Lourdes,3133330003,,60,6,\n')
+    resumo_hospitais = gleads.importar_base_oficial(
+        con, "hospitais", hospitais_csv, "MG", "Belo Horizonte")
+    conferir("hospitais importados, competencia recente, tres naturezas separadas",
+             resumo_hospitais["guardadas"] == 3
+             and gleads.resumo_bases_oficiais(con)["hospitais"]["Público"] == 1
+             and gleads.resumo_bases_oficiais(con)["hospitais"]["Filantrópico"] == 1
+             and gleads.resumo_bases_oficiais(con)["hospitais"]["Particular"] == 1
+             and "Leitos: 120" in gleads.listar_base_oficial(
+                 con, "hospitais", grupo="Público")[0]["detalhe"], resumo_hospitais)
+    conferir("filtro da base por estado cidade bairro e grupo",
+             len(gleads.listar_base_oficial(con, "postos", "MG", "Belo Horizonte",
+                                            bairro="Savassi")) == 1
+             and len(gleads.listar_base_oficial(con, "escolas", "MG", "Belo Horizonte",
+                                                grupo="Particular")) == 1
+             and len(gleads.listar_base_oficial(con, "hospitais", "MG", "Belo Horizonte")) == 3)
+    conferir("tres setores nunca misturados",
+             all(gleads.listar_base_oficial(con, s)[0]["setor"] == s
+                 for s in ("postos", "escolas", "hospitais")))
+    item_posto = gleads.listar_base_oficial(con, "postos", grupo="Bandeira branca")[0]
+    id_crm, criado_crm = gleads.entrar_base_no_crm(con, item_posto["id"])
+    empresa_crm = con.execute("SELECT * FROM empresas WHERE id = ?", (id_crm,)).fetchone()
+    conferir("item da base entra no CRM com fonte rotulada e sem ficha no Google",
+             criado_crm and "Base oficial: ANP" in empresa_crm["origem"]
+             and "sem ficha no Google" in empresa_crm["etiquetas"]
+             and empresa_crm["cnpj"] == "11222333000181"
+             and empresa_crm["etapa"] == "Novo", dict(empresa_crm))
+    _, criado_de_novo = gleads.entrar_base_no_crm(con, item_posto["id"])
+    conferir("entrar de novo nao duplica no CRM", criado_de_novo is False)
+    fatiado = gleads.exportar_base_fatiada(con, "postos", "MG", "Belo Horizonte")
+    conferir("arquivo fatiado para a pagina do GitHub",
+             "Bandeira branca" in fatiado and "codigo_fonte" in fatiado)
+    pagina_bases = gleads.pagina(con)
+    conferir("aba de bases no aplicativo local com tres listas separadas",
+             all(x in pagina_bases for x in (
+                 "Bases oficiais, tudo separado", "Postos de gasolina", "Escolas",
+                 "Hospitais", "Bandeira branca", "Entrar no CRM",
+                 "Está na base oficial e não está no Google")))
+    pagina_github_bases = (Path(__file__).parent / "docs" / "index.html").read_text(
+        encoding="utf-8")
+    conferir("aba Bases oficiais na pagina do GitHub com importacao e CRM",
+             all(x in pagina_github_bases for x in (
+                 "Bases oficiais", "mapro-bases-oficiais", "importarBaseOficial",
+                 "entrarBaseNoCrm", "Bandeira branca", "Pública municipal",
+                 "Filantrópico", "Importar sem misturar", "Entrar no CRM")))
+    try:
+        gleads.baixar_base_oficial(con, "escolas", "MG", "Belo Horizonte",
+                                   baixar=lambda url: (_ for _ in ()).throw(OSError("sem rede")))
+        conferir("fonte que nao responde declara limite", False)
+    except ValueError as erro:
+        conferir("fonte que nao responde declara limite",
+                 "não respondeu" in str(erro) and "importe" in str(erro), erro)
+
+
     # Persistencia: guardar, recarregar e conferir que voltou igual
     con_persist = gleads.conectar(banco)
     voltou = con_persist.execute(
