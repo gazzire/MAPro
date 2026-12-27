@@ -1202,7 +1202,10 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<button onclick="mover(' + str(e["id"]) + ',\'' + etapa + '\')">' + etapa + "</button>"
             for etapa in ETAPAS if etapa != e["etapa"])
         return (
-            '<article class="cartao"><header><strong>' + e["nome"] + "</strong>" + selo +
+            '<article class="cartao" data-cartao="' + str(e["id"]) + '">'
+            '<div class="alca" data-alca="' + str(e["id"]) + '" '
+            'title="Segure e arraste para outra etapa">⠿ ARRASTAR</div>'
+            '<header><strong>' + e["nome"] + "</strong>" + selo +
             '<span class="nota">' + str(e["nota"]) + "</span></header>"
             "<p>" + (e["telefone"] or "sem telefone") + " | " + local + "</p>"
             "<p>" + (e["categoria"] or "") + " | avaliação " +
@@ -1278,8 +1281,10 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                    str(len(do_bairro)) + '), informação separada</h2>' + lista_html + "</div></section>")
 
     colunas = "".join(
-        '<section class="coluna"><h2>' + etapa + " <small>" + str(len(por_etapa[etapa])) +
-        "</small></h2>" + "".join(cartao(e) for e in por_etapa[etapa]) + "</section>"
+        '<section class="coluna" data-etapa="' + etapa + '"><h2>' + etapa +
+        ' <small class="contador">' + str(len(por_etapa[etapa])) + "</small></h2>" +
+        ("".join(cartao(e) for e in por_etapa[etapa]) or
+         '<div class="soltar">Solte um cartão aqui</div>') + "</section>"
         for etapa in ETAPAS)
 
     aviso_html = '<p class="aviso">' + aviso + "</p>" if aviso else ""
@@ -1405,8 +1410,15 @@ button{background:#f5c518;color:#111;border:0;border-radius:8px;padding:10px 14p
 .bloco.site-tem .valor{color:#7ee2a0}
 .bloco.site-nao_tem .valor,.bloco.site-so_rede_social .valor{color:#f5c518;font-weight:700}
 @media(max-width:900px){.visual{flex-direction:column}.lado-mapa{position:static;width:100%}}
-.funil{display:flex;gap:12px;padding:16px 20px;overflow-x:auto;align-items:flex-start}
-.coluna{min-width:270px;flex:1;background:#171d24;border-radius:12px;padding:10px}
+.funil{display:flex;flex-wrap:nowrap;gap:12px;padding:16px 20px;overflow-x:auto;overflow-y:hidden;align-items:flex-start;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
+.coluna{flex:0 0 290px;scroll-snap-align:start;background:#171d24;border:1px solid #26303b;border-radius:12px;padding:10px;min-height:180px;transition:border-color .15s,box-shadow .15s}
+.coluna.destino{border-color:#f5c518;box-shadow:0 0 0 2px #f5c518}
+.contador{background:#26303b;border-radius:999px;padding:1px 9px}
+.soltar{border:1.5px dashed #33404e;border-radius:10px;padding:18px 8px;text-align:center;color:#9fb0c0;font-size:13px}
+.coluna.destino .soltar{border-color:#f5c518;color:#f5c518}
+.alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#9fb0c0;font-size:12px;font-weight:700;letter-spacing:.5px;padding:2px 0 8px}
+.cartao.arrastando{opacity:.45}
+.fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.92;box-shadow:0 10px 28px rgba(0,0,0,.45);transform:rotate(2deg)}
 .coluna h2{font-size:15px;margin:4px 2px 10px}.coluna small{color:#9fb0c0}
 .cartao{background:#0d1116;border:1px solid #26303b;border-radius:10px;padding:10px;margin-bottom:10px}
 .cartao p{margin:5px 0;font-size:13px;color:#c4d0dc}
@@ -1462,7 +1474,9 @@ body.claro input,body.claro select,body.claro textarea{background:#fff;color:#17
 <button type="submit">Filtrar funil</button>
 </form>
 """ + aviso_agenda + agenda_html + relatorio_html + ferramentas_html + lotes_html + tela_visual + """
-<main class="funil">""" + colunas + """</main>
+<section class="painel"><h2>CRM próprio: funil que arrasta para o lado</h2>
+<p>Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado no histórico e alimenta a agenda e o relatório. Quem preferir, usa os botões de etapa no cartão. Tudo dentro da própria ferramenta, nenhum CRM de fora.</p></section>
+<main class="funil" id="funil">""" + colunas + """</main>
 <script>
 function apontarMapa(cartao){
   document.querySelectorAll('.empresa.destacada').forEach(function(c){ c.classList.remove('destacada'); });
@@ -1480,6 +1494,67 @@ function mover(id, etapa){
   fetch('/mover', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:'id=' + id + '&etapa=' + encodeURIComponent(etapa)}).then(function(){ location.reload(); });
 }
+(function(){
+  var funil = document.getElementById('funil');
+  if(!funil) return;
+  funil.addEventListener('wheel', function(ev){
+    if(ev.shiftKey && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)){
+      funil.scrollLeft += ev.deltaY; ev.preventDefault();
+    }
+  }, {passive:false});
+  funil.querySelectorAll('[data-alca]').forEach(function(alca){
+    alca.addEventListener('pointerdown', function(ev){
+      ev.preventDefault();
+      var id = alca.getAttribute('data-alca');
+      var cartao = funil.querySelector('[data-cartao="' + id + '"]');
+      if(!cartao) return;
+      var r = cartao.getBoundingClientRect();
+      var fantasma = cartao.cloneNode(true);
+      fantasma.className = 'cartao fantasma';
+      fantasma.style.width = r.width + 'px';
+      fantasma.style.left = r.left + 'px';
+      fantasma.style.top = r.top + 'px';
+      document.body.appendChild(fantasma);
+      cartao.classList.add('arrastando');
+      var dx = ev.clientX - r.left, dy = ev.clientY - r.top, destino = null;
+      function colunaEm(x, y){
+        var achada = null;
+        funil.querySelectorAll('.coluna').forEach(function(c){
+          var b = c.getBoundingClientRect();
+          if(x >= b.left && x <= b.right && y >= b.top - 40 && y <= b.bottom + 40) achada = c;
+        });
+        return achada;
+      }
+      function aoMover(ev2){
+        fantasma.style.left = (ev2.clientX - dx) + 'px';
+        fantasma.style.top = (ev2.clientY - dy) + 'px';
+        var nova = colunaEm(ev2.clientX, ev2.clientY);
+        if(nova !== destino){
+          if(destino) destino.classList.remove('destino');
+          destino = nova;
+          if(destino) destino.classList.add('destino');
+        }
+        var fr = funil.getBoundingClientRect();
+        if(ev2.clientX > fr.right - 50) funil.scrollLeft += 14;
+        if(ev2.clientX < fr.left + 50) funil.scrollLeft -= 14;
+      }
+      function aoSoltar(ev2){
+        document.removeEventListener('pointermove', aoMover);
+        document.removeEventListener('pointerup', aoSoltar);
+        document.removeEventListener('pointercancel', aoSoltar);
+        fantasma.remove();
+        cartao.classList.remove('arrastando');
+        var alvo = destino || colunaEm(ev2.clientX, ev2.clientY);
+        if(destino) destino.classList.remove('destino');
+        if(alvo) mover(id, alvo.getAttribute('data-etapa'));
+      }
+      document.addEventListener('pointermove', aoMover);
+      document.addEventListener('pointerup', aoSoltar);
+      document.addEventListener('pointercancel', aoSoltar);
+    });
+  });
+})();
+
 </script>
 </body></html>"""
 

@@ -477,6 +477,13 @@ def main():
              "Tenha o seu MAPro" in pagina_completa and "Fork" in pagina_completa
              and "usuario.github.io/MAPro" in pagina_completa
              and "sem misturar com os dados de ninguém" in pagina_completa)
+    conferir("CRM proprio com funil horizontal arrastavel na tela",
+             "CRM próprio: funil que arrasta para o lado" in pagina_completa
+             and "flex-wrap:nowrap" in pagina_completa
+             and "data-alca" in pagina_completa
+             and "data-etapa" in pagina_completa
+             and "Solte um cartão aqui" in pagina_completa
+             and "aoSoltar" in pagina_completa)
     conferir("ferramentas na tela: importar, restaurar, modelo, copia",
              all(x in pagina_completa for x in
                  ("Importar lista existente", "Restaurar cópia de segurança",

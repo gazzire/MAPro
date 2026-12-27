@@ -47,8 +47,18 @@
   .tem{color:var(--verde);font-weight:700}
   .nota{font-size:20px;font-weight:800;color:var(--destaque)}
   .motivos{color:var(--suave);font-size:12px}
-  .funil{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
-  .coluna{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-height:120px}
+  .funil{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 14px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
+  .funil:active{cursor:grabbing}
+  .coluna{flex:0 0 250px;scroll-snap-align:start;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-height:160px;transition:border-color .15s,box-shadow .15s}
+  .coluna.destino{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
+  .coluna .contador{background:var(--painel2);border-radius:999px;padding:1px 9px;font-size:12px}
+  .soltar{border:1.5px dashed var(--linha);border-radius:10px;padding:16px 8px;text-align:center;color:var(--suave);font-size:13px}
+  .coluna.destino .soltar{border-color:var(--destaque);color:var(--destaque)}
+  .alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--suave);font-size:12px;font-weight:700;letter-spacing:.5px;padding:4px 0 8px}
+  .alca:active{cursor:grabbing}
+  .mini.arrastando{opacity:.45}
+  .fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.92;box-shadow:0 10px 28px rgba(0,0,0,.45);transform:rotate(2deg)}
+  .mini .hist{color:var(--suave);font-size:12px;margin-top:6px;line-height:1.45}
   .coluna h3{margin:0 0 10px;font-size:14px;color:var(--suave);text-transform:uppercase;letter-spacing:.6px}
   .mini{background:var(--painel2);border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px}
   .mini b{display:block;font-size:14px;margin-bottom:2px}
@@ -204,8 +214,8 @@
   </section>
 
   <section class="cartao">
-    <h2>Funil do CRM próprio</h2>
-    <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Mudar a etapa no cartão move a empresa de coluna e fica guardado no navegador desta pessoa. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
+    <h2>CRM próprio: funil que arrasta para o lado</h2>
+    <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado, entra no histórico e alimenta a agenda e o relatório. Quem preferir, muda pelo botão de etapa no cartão. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
     <div class="funil" id="funil"></div>
   </section>
 </main>
@@ -257,6 +267,21 @@ function guardarEtapa(id, etapa){
   try { localStorage.setItem("mapro-etapas", JSON.stringify(m)); } catch(err){}
   EMPRESAS.forEach(function(e){ if(e.id===id) e.etapa = etapa; });
   salvarEmpresas();
+}
+function registrarHistorico(e, texto){
+  if(!e.historico) e.historico = [];
+  e.historico.push(new Date().toLocaleDateString("pt-BR") + ": " + texto);
+  salvarEmpresas();
+}
+function mudarEtapa(id, novaEtapa){
+  var e = null;
+  EMPRESAS.forEach(function(x){ if(x.id===id) e = x; });
+  if(!e) return;
+  var antiga = etapaDe(e);
+  if(antiga === novaEtapa) return;
+  guardarEtapa(id, novaEtapa);
+  registrarHistorico(e, "Mudou de " + antiga + " para " + novaEtapa + " no CRM.");
+  desenharTudo();
 }
 function etapaDe(e){ return e.etapa || etapasGuardadas()[e.id] || "Novo"; }
 function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -417,18 +442,87 @@ function desenharFunil(){
       var opcoes = ETAPAS.map(function(op){
         return '<option value="'+esc(op)+'"'+(op===etapa?" selected":"")+">"+esc(op)+"</option>";
       }).join("");
-      return '<div class="mini"><b>'+esc(e.nome)+'</b><div class="meta">'
+      var hist = (e.historico && e.historico.length)
+        ? '<div class="hist">Histórico: '+esc(e.historico[e.historico.length-1])+"</div>" : "";
+      return '<div class="mini" data-cartao="'+esc(e.id)+'">'
+        + '<div class="alca" data-alca="'+esc(e.id)+'" title="Segure e arraste para outra etapa">⠿ ARRASTAR</div>'
+        + '<b>'+esc(e.nome)+'</b><div class="meta">'
         + esc(e.bairro)+", "+esc(e.cidade)+", "+esc(e.estado)+" | nota "+n.valor
         + (e.naoAbordar ? " | não abordar" : "") + "</div>"
-        + '<select data-empresa="'+esc(e.id)+'" aria-label="Mudar etapa de '+esc(e.nome)+'">'+opcoes+"</select></div>";
+        + '<div class="meta">Próxima ação: '+esc(e.acao || "Revisar e abordar")
+        + (e.retorno ? " | retorno "+esc(e.retorno) : "") + "</div>"
+        + '<select data-empresa="'+esc(e.id)+'" aria-label="Mudar etapa de '+esc(e.nome)+'">'+opcoes+"</select>"
+        + hist + "</div>";
     }).join("");
-    return '<div class="coluna"><h3>'+esc(etapa)+" ("+dentro.length+")</h3>"+(cartoes || '<div class="meta" style="color:var(--suave);font-size:13px">Vazio</div>')+"</div>";
+    return '<div class="coluna" data-etapa="'+esc(etapa)+'"><h3>'+esc(etapa)
+      + ' <span class="contador">'+dentro.length+'</span></h3>'
+      + (cartoes || '<div class="soltar">Solte um cartão aqui</div>') + "</div>";
   }).join("");
   var selects = funil.querySelectorAll("select[data-empresa]");
   for(var i=0;i<selects.length;i++){
     selects[i].addEventListener("change", function(){
-      guardarEtapa(this.getAttribute("data-empresa"), this.value);
-      desenharTudo();
+      mudarEtapa(this.getAttribute("data-empresa"), this.value);
+    });
+  }
+  ligarArraste(funil);
+}
+function ligarArraste(funil){
+  funil.onwheel = function(ev){
+    if(ev.shiftKey && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)){
+      funil.scrollLeft += ev.deltaY; ev.preventDefault();
+    }
+  };
+  var alcas = funil.querySelectorAll("[data-alca]");
+  for(var i=0;i<alcas.length;i++){
+    alcas[i].addEventListener("pointerdown", function(ev){
+      ev.preventDefault();
+      var id = this.getAttribute("data-alca");
+      var cartao = funil.querySelector('[data-cartao="'+id+'"]');
+      if(!cartao) return;
+      var r = cartao.getBoundingClientRect();
+      var fantasma = cartao.cloneNode(true);
+      fantasma.className = "mini fantasma";
+      fantasma.style.width = r.width + "px";
+      fantasma.style.left = r.left + "px";
+      fantasma.style.top = r.top + "px";
+      document.body.appendChild(fantasma);
+      cartao.classList.add("arrastando");
+      var dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      var destino = null;
+      function colunaEm(x, y){
+        var cols = funil.querySelectorAll(".coluna");
+        for(var j=0;j<cols.length;j++){
+          var c = cols[j].getBoundingClientRect();
+          if(x >= c.left && x <= c.right && y >= c.top - 40 && y <= c.bottom + 40) return cols[j];
+        }
+        return null;
+      }
+      function mover(ev2){
+        fantasma.style.left = (ev2.clientX - dx) + "px";
+        fantasma.style.top = (ev2.clientY - dy) + "px";
+        var nova = colunaEm(ev2.clientX, ev2.clientY);
+        if(nova !== destino){
+          if(destino) destino.classList.remove("destino");
+          destino = nova;
+          if(destino) destino.classList.add("destino");
+        }
+        var fr = funil.getBoundingClientRect();
+        if(ev2.clientX > fr.right - 50) funil.scrollLeft += 14;
+        if(ev2.clientX < fr.left + 50) funil.scrollLeft -= 14;
+      }
+      function soltar(ev2){
+        document.removeEventListener("pointermove", mover);
+        document.removeEventListener("pointerup", soltar);
+        document.removeEventListener("pointercancel", soltar);
+        fantasma.remove();
+        cartao.classList.remove("arrastando");
+        var alvo = destino || colunaEm(ev2.clientX, ev2.clientY);
+        if(destino) destino.classList.remove("destino");
+        if(alvo) mudarEtapa(id, alvo.getAttribute("data-etapa"));
+      }
+      document.addEventListener("pointermove", mover);
+      document.addEventListener("pointerup", soltar);
+      document.addEventListener("pointercancel", soltar);
     });
   }
 }
