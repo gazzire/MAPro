@@ -1279,7 +1279,7 @@ def main():
              and "serviceWorker.register" not in _pagina_vazia
              and "getRegistrations" in _pagina_vazia
              and "conferirVersaoNova" in _pagina_vazia
-             and "2026-12-27-sem-guarda-v6" in _pagina_vazia
+             and "2026-12-27-servidor-nuvem-v7" in _pagina_vazia
              and (Path(__file__).parent / "docs" / "versao.json").exists()
              and all(x not in _pagina_vazia for x in
                      ("Melhor no computador", "Pronto para montar",
@@ -1313,14 +1313,14 @@ def main():
              and "Não tem empresa neste nicho neste bairro" not in _tela_sem_coleta
              and "/api/saude" in _pagina_vazia and "/api/consultar" in _pagina_vazia
              and "127.0.0.1:8765" in _pagina_vazia
-             and "Baixar e ligar o MAPro" in _pagina_vazia
+             and "mapro-coletor.onrender.com" in _pagina_vazia
              and "coletasReais[chaveConsulta" in _pagina_vazia
              and 'id="estadoColeta"' in _pagina_vazia
              and _pagina_vazia.count('mostrarAba("mapa")') == 1
              and "semColetaNoFoco" in _pagina_vazia
              and 'nome === "mapa" && semColetaNoFoco()' in _pagina_vazia
              and 'sec.id === "filtrosEmpresas"' in _pagina_vazia
-             and _pagina_vazia.count("Baixar e ligar o MAPro") >= 3)
+             and "Baixar e ligar" not in _pagina_vazia)
     _con_local.execute(
         "INSERT INTO lotes (estado,cidade,bairro,nicho,status,criado_em,atualizado_em) "
         "VALUES ('MG','Belo Horizonte','Savassi','gráfica','pronto','x','x')")
@@ -1366,23 +1366,52 @@ def main():
              _cruzamento["casou"] and _cruzamento["confianca"] >= 80)
     _con_dent.close()
 
-    # Um arquivo so no Windows: baixar e clicar duas vezes, sem compactado.
-    _bat = (Path(__file__).parent / "docs" / "MAPro.bat").read_bytes()
-    _bat_texto = _bat.decode("ascii")
-    conferir("arquivo unico do Windows sem compactado e sem extrair",
-             b"\r\n" in _bat and "main.zip" not in _pagina_vazia
-             and _pagina_vazia.count('href="MAPro.bat" download="MAPro.bat"') == 3
-             and "clique duas vezes" in _pagina_vazia
-             and "Expand-Archive" not in _bat_texto and ".zip" not in _bat_texto
-             and "winget install" in _bat_texto
-             and "raw.githubusercontent.com/gazzire/MAPro/main/" in _bat_texto
-             and "playwright install chromium" in _bat_texto
-             and "start \"\" \"https://gazzire.github.io/MAPro/\"" in _bat_texto)
+    # Servidor na nuvem padrao omkarcloud: nada de baixar, clicar e dados.
+    import servidor_coletor as _srv
+    _srv.CONSULTAS.clear()
+    _resp_srv = _srv.consultar(
+        {"estado": "MG", "cidade": "Belo Horizonte", "bairro": "Savassi",
+         "nicho": "dentista"},
+        coletor=lambda nicho, estado, cidade, bairro="", con=None, ao_coletar=None, modo="detalhado": (
+            ao_coletar({"nome": "Clinica Sorriso Savassi", "telefone": "(31) 3333-1111",
+                        "endereco": "Rua Pernambuco, 100, Savassi", "site": ""}),
+            [{"nome": "Clinica Sorriso Savassi"}])[1])
+    conferir("servidor na nuvem devolve empresa para a area de escolha",
+             _resp_srv["ok"] and _resp_srv["coletou"]
+             and _resp_srv["empresas"][0]["nome"] == "Clinica Sorriso Savassi"
+             and _resp_srv["empresas"][0]["noCrm"] is False)
+    def _coletor_bloqueado(*a, **k):
+        raise gleads.BloqueioDetectado("O Google mostrou CAPTCHA. Coleta parada.")
+    try:
+        _srv.consultar({"estado": "MG", "cidade": "Belo Horizonte",
+                        "bairro": "Savassi", "nicho": "dentista"},
+                       coletor=_coletor_bloqueado)
+        _bloqueio_ok = False
+    except gleads.BloqueioDetectado:
+        _bloqueio_ok = True
+    conferir("bloqueio do Google para honesto no servidor, sem vazio fingido",
+             _bloqueio_ok)
+    conferir("pagina chama o servidor na nuvem e nao manda baixar nada",
+             "mapro-coletor.onrender.com" in _pagina_vazia
+             and "MAPro.bat" not in _pagina_vazia
+             and "Baixar e ligar" not in _pagina_vazia
+             and "servidor.json" in _pagina_vazia)
+    _docker = (Path(__file__).parent / "Dockerfile").read_text(encoding="utf-8")
+    _render = (Path(__file__).parent / "render.yaml").read_text(encoding="utf-8")
+    conferir("servidor pronto para subir gratis no Render",
+             "playwright install --with-deps chromium" in _docker
+             and "servidor_coletor.py" in _docker
+             and "plan: free" in _render and "mapro-coletor" in _render)
 
+    _comando = (Path(__file__).parent / "docs" / "COMANDO-OUTRA-IA.md").read_text(encoding="utf-8")
+    conferir("comando embutido para outra inteligencia artificial",
+             all(x in _comando for x in ("Sem baixar nada", "palavra do Andre e soberana",
+                 "Teste real antes de entregar", "gosom", "garimpo", "geoleadscraper",
+                 "omkarcloud", "Criterio de pronto", "Savassi")))
     _padrao = (Path(__file__).parent / "docs" / "PADRAO-DE-ENTRADA.md").read_text(encoding="utf-8")
     conferir("padrao de entrada lido das tres ferramentas e adotado",
              all(nome in _padrao for nome in ("gosom", "garimpo", "geoleadscraper"))
-             and "um arquivo só" in _padrao and "Sem compactado" in _padrao)
+             and "Sem compactado" in _padrao)
 
     con.close()
 

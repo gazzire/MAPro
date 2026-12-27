@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: mapro-coletor
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/saude
+    envVars:
+      - key: MAPRO_LIMITE_HORA
+        value: "60"
+      - key: MAPRO_CONSULTAS_HORA
+        value: "6"

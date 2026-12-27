@@ -423,12 +423,10 @@ function desenharEstadoColeta(){
     caixa.innerHTML='<div class="vazio"><strong>Consultando no Google...</strong></div>';
   else if(estadoConsulta.tipo==="sem-local")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
-      +'<a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a>'
-      +'<br>Baixe o arquivo e clique duas vezes nele. Depois aperte Fazer a consulta.</div>';
+      +'O servidor de coleta ainda não respondeu. Aperte Fazer a consulta de novo.</div>';
   else if(estadoConsulta.tipo==="erro")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
-      +esc(estadoConsulta.mensagem)+'<br>'
-      +'<a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a></div>';
+      +esc(estadoConsulta.mensagem)+'</div>';
   else caixa.innerHTML="";
 }
 function buscarComTentativa(url, opcoes, tentativas){
@@ -969,7 +967,7 @@ function desenharEmpresas(){
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
           : '<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
             + esc(foco.nicho) + ' | ' + esc(foco.bairro)
-            + '<br><a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a>'
+
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>")
         : "<div class='vazio'><strong>Nenhuma empresa com esses filtros.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>";
     return;
@@ -1396,18 +1394,53 @@ function juntarEmpresasDoLocal(novas){
   });
   salvarEmpresas();
 }
+var SERVIDOR_COLETOR = "https://mapro-coletor.onrender.com";
+try{
+  fetch("servidor.json").then(function(r){ return r.json(); }).then(function(cfg){
+    if(cfg && cfg.url) SERVIDOR_COLETOR = String(cfg.url).replace(/\/$/, "");
+  }).catch(function(){});
+}catch(err){}
+function buscarServidor(caminho, opcoes, limiteMs){
+  var controle = ("AbortController" in window) ? new AbortController() : null;
+  var copia = {}; for(var k in (opcoes||{})) copia[k]=opcoes[k];
+  if(controle) copia.signal = controle.signal;
+  var relogio = controle ? setTimeout(function(){ controle.abort(); }, limiteMs) : null;
+  return fetch(SERVIDOR_COLETOR+caminho, copia).then(function(resp){
+    if(relogio) clearTimeout(relogio);
+    return resp;
+  }).catch(function(erro){ if(relogio) clearTimeout(relogio); throw erro; });
+}
 function consultarNoLocal(estado, cidade, bairros, nicho){
-  var localLigado = false;
-  buscarLocal("/api/saude", {}, 2500).then(function(resp){
-    if(!resp.ok) throw new Error("sem-local");
-    return resp.json();
-  }).then(function(saude){
-    if(!saude || !saude.maproLocal) throw new Error("sem-local");
-    localLigado = true;
-    return buscarLocal("/api/consultar", {method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({estado:estado,cidade:cidade,
-        bairro:bairros.join(", "),nicho:nicho})}, 900000);
+  var respondeu = false;
+  function tentarServidor(vezes){
+    return buscarServidor("/api/saude", {}, 30000).then(function(resp){
+      if(!resp.ok) throw new Error("sem-servidor");
+      return resp.json();
+    }).then(function(saude){
+      if(!saude || !saude.maproServidor) throw new Error("sem-servidor");
+      respondeu = true;
+      return buscarServidor("/api/consultar", {method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({estado:estado,cidade:cidade,
+          bairro:bairros.join(", "),nicho:nicho})}, 900000);
+    }).catch(function(erro){
+      if(respondeu || vezes <= 1) throw erro;
+      return new Promise(function(resolve){ setTimeout(resolve, 5000); })
+        .then(function(){ return tentarServidor(vezes-1); });
+    });
+  }
+  tentarServidor(4).catch(function(){
+    return buscarLocal("/api/saude", {}, 2500).then(function(resp){
+      if(!resp.ok) throw new Error("sem-servidor");
+      return resp.json();
+    }).then(function(saude){
+      if(!saude || !saude.maproLocal) throw new Error("sem-servidor");
+      respondeu = true;
+      return buscarLocal("/api/consultar", {method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({estado:estado,cidade:cidade,
+          bairro:bairros.join(", "),nicho:nicho})}, 900000);
+    });
   }).then(function(resp){
     return resp.json().then(function(dados){
       if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
@@ -1424,7 +1457,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
     desenharTudo();
     if(typeof mostrarAba === "function") mostrarAba("mapa");
   }).catch(function(erro){
-    estadoConsulta = localLigado
+    estadoConsulta = respondeu
       ? {tipo:"erro", mensagem:String(erro && erro.message || erro)}
       : {tipo:"sem-local", mensagem:""};
     mostrarAba("garimpo");
@@ -1936,7 +1969,7 @@ if(foco.nicho && semColetaNoFoco() && estadoConsulta.tipo !== "consultando"){
   estadoConsulta = {tipo:"sem-local", mensagem:""};
   desenharEstadoColeta();
 }
-var VERSAO_PAGINA = "2026-12-27-sem-guarda-v6";
+var VERSAO_PAGINA = "2026-12-27-servidor-nuvem-v7";
 function enderecoNovo(){
   var url = new URL(window.location.href);
   url.searchParams.set("atualizado", String(Date.now()));
