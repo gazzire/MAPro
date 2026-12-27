@@ -2387,18 +2387,40 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                      "O mapa só carrega quando você abre este apoio, para não atrasar a tela.</p>")
     else:
         mapa_html = ('<p class="limite-mapa"></p>')
-    lista_html = "".join(cartao_detalhado(e) for e in do_bairro) or \
-        '<p class="limite-mapa">Nada aqui ainda. Faça uma consulta.</p>'
-    barra_escolha = ('<form method="post" action="/enviar-crm" id="formEscolha">'
-                     '<p class="sub">'
-                     ''
-                     '<strong id="contadorEscolha">0 selecionados</strong></p>'
-                     '<button class="secundario" type="button" id="selecionarFiltrados">'
-                     'Selecionar todos os filtrados</button> '
-                     '<button type="submit">Enviar selecionados para o CRM</button>'
-                     + lista_html + "</form>")
+    empresas_no_foco = filtrar_funil(con, estado, cidade, bairro, nicho)
+    if do_bairro:
+        lista_html = "".join(cartao_detalhado(e) for e in do_bairro)
+    elif nicho and bairro_foco and not empresas_no_foco:
+        lista_html = ('<div class="vazio"><strong>Não tem empresa neste nicho '
+                      'neste bairro.</strong><br>' + esc(nicho) + ' | ' +
+                      esc(bairro_foco) + '<br><a class="botao-nova-consulta" '
+                      'href="#formulario">Nova consulta</a></div>')
+    elif empresas_no_foco:
+        lista_html = ('<div class="vazio"><strong>Nenhuma empresa com esses '
+                      'filtros.</strong><br><a class="botao-nova-consulta" '
+                      'href="#formulario">Nova consulta</a></div>')
+    else:
+        lista_html = ('<div class="vazio"><strong>Nada aqui ainda.</strong><br>'
+                      '<a class="botao-nova-consulta" href="#formulario">'
+                      'Nova consulta</a></div>')
+    filtros_oculto = ' hidden' if not empresas_no_foco else '' 
+    if do_bairro:
+        barra_escolha = ('<form method="post" action="/enviar-crm" id="formEscolha">'
+                         '<p class="sub">'
+                         '<strong id="contadorEscolha">0 selecionados</strong></p>'
+                         '<button class="secundario" type="button" id="selecionarFiltrados">'
+                         'Selecionar todos os filtrados</button> '
+                         '<button type="submit">Enviar selecionados para o CRM</button>'
+                         + lista_html + "</form>")
+    else:
+        barra_escolha = lista_html
     tela_visual = ('<section class="visual"><div class="lado-empresas"><h2>Empresas (' +
-                   str(len(do_bairro)) + ')</h2>' + barra_escolha +
+                   str(len(do_bairro)) + ')</h2>'
+                   '<p class="caminho"><a href="#formulario" '
+                   'aria-label="Voltar para a consulta">← Voltar</a>'
+                   '<span>MAPro / Empresas</span>'
+                   '<a class="botao-nova-consulta" href="#formulario">'
+                   'Nova consulta</a></p>' + barra_escolha +
                    '</div><details class="lado-mapa" id="mapaApoio"><summary><strong>Mapa</strong>: ' +
                    esc(", ".join(x for x in [bairro_foco, cidade_foco, estado_foco] if x) or "bairro") +
                    "</summary>" + mapa_html + "</details></section>")
@@ -2455,13 +2477,13 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         aviso_agenda = ('<p class="aviso">Agenda: ' +
                         str(len(agenda["atrasadas"])) + " atrasadas, " +
                         str(len(agenda["hoje"])) + " para hoje.</p>")
-    agenda_html = ('<section class="painel"><h2>Agenda</h2>'
+    agenda_html = ('<section class="painel"><p class="caminho"><a href="#formulario" aria-label="Voltar para a consulta">← Voltar</a><span>MAPro / Agenda</span></p><h2>Agenda</h2>'
                    "<h3>Atrasadas</h3><ul>" + itens_agenda(agenda["atrasadas"]) + "</ul>"
                    "<h3>Hoje</h3><ul>" + itens_agenda(agenda["hoje"]) + "</ul>"
                    "<h3>Próximas</h3><ul>" + itens_agenda(agenda["proximas"]) + "</ul></section>")
     rel = relatorio(con)
     rende = rel["bairro_que_mais_rende"] or {}
-    relatorio_html = ('<section class="painel"><h2>Relatório</h2><ul>'
+    relatorio_html = ('<section class="painel"><p class="caminho"><a href="#formulario" aria-label="Voltar para a consulta">← Voltar</a><span>MAPro / Relatório</span></p><h2>Relatório</h2><ul>'
         "<li>No funil: " + str(rel["total"]) + "</li>"
         "<li>Fora por situação na Receita: " + str(rel["fora_situacao"]) +
         " | Situação não conferida: " + str(rel["nao_conferidas"]) + "</li>"
@@ -2541,12 +2563,12 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             'Selecionar todos os filtrados</button> '
             '<button type="submit">Enviar selecionados para o CRM</button>'
             + cartoes_base + "</form></section>")
-    bases_html = ('<section class="painel"><h2>Bases oficiais</h2>'
+    bases_html = ('<section class="painel"><p class="caminho"><a href="#formulario" aria-label="Voltar para a consulta">← Voltar</a><span>MAPro / Bases oficiais</span></p><h2>Bases oficiais</h2>'
                   ""
                   '<form method="post" action="/base-atualizar">'
                   '<button type="submit">Atualizar bases</button></form>'
                   "</section>" + "".join(blocos_bases))
-    ferramentas_html = """<section class="painel"><h2>Ferramentas</h2>
+    ferramentas_html = """<section class="painel"><p class="caminho"><a href="#formulario" aria-label="Voltar para a consulta">← Voltar</a><span>MAPro / Ferramentas</span></p><h2>Ferramentas</h2>
 <p><a class="botao-link" href="/copia.json">Baixar cópia de segurança</a>
 <a class="botao-link" href="/atualizacao">Conferir atualização</a>
 <a class="botao-link" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">Abrir o MAPro no GitHub</a></p>
@@ -2631,7 +2653,7 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .lado-empresas{flex:1;min-width:320px}
 .lado-mapa h2,.lado-empresas h2{font-size:16px;margin:0 0 10px}
 #mapa{width:100%;height:300px;border:2px solid var(--linha-forte);box-shadow:var(--sombra);border-radius:12px;background:var(--campo)}
-.limite-mapa{color:var(--suave);font-size:12px;line-height:1.5}
+.caminho{display:flex;align-items:center;gap:14px;margin:0 0 14px;color:var(--suave);font-size:15px}.caminho a{background:var(--painel2);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:10px 18px;font-size:16px;font-weight:800;text-decoration:none}.marca{color:inherit;text-decoration:none}.botao-nova-consulta{display:inline-block;margin:10px 0;padding:12px 20px;border-radius:999px;background:var(--destaque);color:var(--sobre-destaque,#111);font-weight:800;text-decoration:none}.vazio{border:1.5px dashed var(--linha-forte);background:var(--painel);border-radius:12px;padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}.vazio strong{color:var(--texto);font-size:19px}.limite-mapa{color:var(--suave);font-size:12px;line-height:1.5}
 .empresa{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-bottom:12px;cursor:pointer}
 .empresa.destacada{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
 .empresa header{display:flex;gap:6px;align-items:center;justify-content:space-between}
@@ -2714,7 +2736,7 @@ html{scroll-behavior:smooth}
 .barra-consulta{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo);padding:12px 32px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)} body{padding-bottom:110px}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important;animation:none !important}}
 </style></head><body>
-<header class="topo">""" + botao_planilha + """<h1>MAPro</h1><p class="sub">Web Scraping</p>
+<header class="topo">""" + botao_planilha + """<a class="marca" href="#formulario" aria-label="MAPro, voltar para a consulta"><h1>MAPro</h1><p class="sub">Web Scraping</p></a>
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
 </header>
@@ -2722,12 +2744,12 @@ html{scroll-behavior:smooth}
 
 <form class="garimpo" id="formulario" method="post" action="/garimpar" novalidate>
 <label>1 Estado<select id="estado" name="estado"><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
-<label>2 Cidade<input id="cidade" name="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled></label>
-<label>3 Bairro<input id="bairro" name="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled></label>
+<label>2 Cidade<input id="cidade" name="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" value=\"""" + esc(cidade) + """\"></label>
+<label>3 Bairro<input id="bairro" name="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" value=\"""" + esc(bairro) + """\"></label>
 <datalist id="listaCidades"></datalist>
 <datalist id="listaBairros"></datalist>
 <p class="sub" id="lugarRecado" aria-live="polite"></p>
-<label class="nicho-destaque">4 Nicho<input id="nicho" name="nicho" list="listaNichos" placeholder="O que procurar? gráfica" autocomplete="off"></label>
+<label class="nicho-destaque">4 Nicho<input id="nicho" name="nicho" list="listaNichos" placeholder="O que procurar? gráfica" autocomplete="off" value=\"""" + esc(nicho) + """\"></label>
 <datalist id="listaNichos"><option value="gráfica"></option><option value="dentista"></option><option value="posto de gasolina"></option><option value="escola"></option><option value="hospital"></option><option value="restaurante"></option><option value="oficina"></option><option value="salão"></option><option value="padaria"></option><option value="farmácia"></option><option value="academia"></option><option value="pet shop"></option><option value="imobiliária"></option><option value="advocacia"></option><option value="contabilidade"></option><option value="clínica odontológica"></option><option value="clínica médica"></option><option value="loja de roupas"></option><option value="mercado"></option><option value="pizzaria"></option><option value="barbearia"></option><option value="auto elétrica"></option><option value="borracharia"></option><option value="vidraçaria"></option><option value="marcenaria"></option><option value="serralheria"></option><option value="escola particular"></option><option value="hospital filantrópico"></option><option value="posto bandeira branca"></option><option value="hotel"></option><option value="pousada"></option><option value="creche"></option><option value="veterinária"></option><option value="ótica"></option><option value="papelaria"></option></datalist>
 <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
 <label>Oferta<input name="oferta" placeholder="site e marketing"></label>
@@ -2735,7 +2757,7 @@ html{scroll-behavior:smooth}
 <div class="barra-consulta"><button class="apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button><span id="recado" aria-live="polite"></span>
 <button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button></div>
 </form>
-<form class="garimpo" method="get" action="/">
+<script>document.getElementById("estado").value=\"""" + esc(estado) + """\";document.getElementById("cidade").disabled=!document.getElementById("estado").value;document.getElementById("bairro").disabled=!document.getElementById("cidade").value;</script><form class="garimpo" method="get" action="/" id="filtrosEmpresas\"""" + filtros_oculto + """>
 <label>Estado<input name="estado" value=\"""" + estado + """\"></label>
 <label>Cidade<input name="cidade" value=\"""" + cidade + """\"></label>
 <label>Bairro<input name="bairro" value=\"""" + bairro + """\"></label>
@@ -2753,7 +2775,7 @@ html{scroll-behavior:smooth}
 <button type="submit">Filtrar</button>
 </form>
 """ + aviso_agenda + tela_visual + """
-<section class="painel"><h2>CRM</h2>
+<section class="painel"><p class="caminho"><a href="#formulario" aria-label="Voltar para a consulta">← Voltar</a><span>MAPro / CRM</span></p><h2>CRM</h2>
 </section>
 <main class="funil" id="funil">""" + colunas + """</main>
 """ + fora_html + agenda_html + relatorio_html + bases_html + ferramentas_html + lotes_html + """

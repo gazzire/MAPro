@@ -492,7 +492,7 @@ def main():
              all(('data-ir="' + aba + '"') in pagina_github for aba in
                  ("garimpo", "mapa", "crm", "agenda", "relatorio", "ferramentas"))
              and "function doFoco" in pagina_github
-             and "Sem empresa de" in pagina_github)
+             and "Não tem empresa neste nicho neste bairro" in pagina_github)
     pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
     conferir("abre zerado, sem botao de prova, limpar volta ao zero",
              "var EMPRESAS = []" in pagina_github
@@ -1232,6 +1232,40 @@ def main():
     conferir("Receita tenta de novo e só ativa com MEI separado",
              _tentativas["n"] == 2 and _rec["situacao"] == "ATIVA" and _rec["mei"], _rec)
 
+
+    # Estado vazio na mesma pagina e voltar obvio para a consulta.
+    _pagina_vazia = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    _con_vazio = gleads.conectar(":memory:")
+    _tela_vazia = gleads.pagina(_con_vazio, estado="MG", cidade="Belo Horizonte",
+                                bairro="Alto dos Caiçaras", nicho="gráfica")
+    conferir("sem empresa escreve no nicho e bairro, sem sair da pagina",
+             "Não tem empresa neste nicho neste bairro" in _pagina_vazia
+             and "gráfica" in _tela_vazia and "Alto dos Caiçaras" in _tela_vazia
+             and "Não tem empresa neste nicho neste bairro" in _tela_vazia
+             and "A coleta roda no aplicativo local" not in _pagina_vazia
+             and "Sem empresa de" not in _pagina_vazia
+             and 'id="filtrosEmpresas"' in _pagina_vazia
+             and "filtros.hidden = !doFocoLista.length" in _pagina_vazia
+             and 'id="filtrosEmpresas" hidden' in _tela_vazia)
+    conferir("botao Nova consulta obvio nas empresas e no vazio, campos mantidos",
+             _pagina_vazia.count("data-nova-consulta") >= 3
+             and 'mostrarAba("garimpo")' in _pagina_vazia
+             and _tela_vazia.count("Nova consulta") >= 2
+             and 'href="#formulario"' in _tela_vazia
+             and 'value="Belo Horizonte"' in _tela_vazia
+             and 'value="Alto dos Caiçaras"' in _tela_vazia
+             and 'value="gráfica"' in _tela_vazia
+             and 'document.getElementById("estado").value="MG"' in _tela_vazia)
+    conferir("navegacao obvia: seta, caminho, marca apertavel e menu aceso",
+             _pagina_vazia.count("← Voltar") >= 6
+             and all(("MAPro / " + nome) in _pagina_vazia for nome in
+                     ("Empresas", "CRM", "Bases oficiais", "Agenda", "Relatório", "Ferramentas"))
+             and 'class="marca"' in _pagina_vazia
+             and ".abas button.ativa{background:var(--destaque-fundo)" in _pagina_vazia
+             and _tela_vazia.count("← Voltar") >= 6
+             and 'class="marca"' in _tela_vazia
+             and "MAPro / Empresas" in _tela_vazia)
+    _con_vazio.close()
 
     con.close()
 
