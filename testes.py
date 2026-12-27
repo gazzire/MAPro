@@ -357,7 +357,7 @@ def main():
              and "bairro=Savassi" in html_pagina)
     conferir("tela pede os quatro obrigatorios e filtra por nicho",
              "4. Nicho" in html_pagina and "Filtrar nicho" in html_pagina
-             and "quatro obrigatórios juntos" in html_pagina)
+             and "os quatro juntos" in html_pagina)
     planilha = gleads.gerar_planilha_csv(
         gleads.filtrar_funil(con, "MG", "Belo Horizonte", "Savassi"))
     linhas_planilha = planilha.strip().splitlines()
@@ -473,7 +473,7 @@ def main():
     pagina_completa = gleads.pagina(con)
     conferir("ajuda, letras grandes, modo claro e escuro na tela",
              "Ajuda rápida" in pagina_completa and "Letras grandes" in pagina_completa
-             and "Modo claro ou escuro" in pagina_completa)
+             and "☀ Modo claro" in pagina_completa and "☾ Modo escuro" in pagina_completa)
     conferir("tenha o seu MAPro com Fork e Pages na tela",
              "Tenha o seu MAPro" in pagina_completa and "Fork" in pagina_completa
              and "usuario.github.io/MAPro" in pagina_completa
@@ -498,7 +498,7 @@ def main():
              and 'id="carregarProva"' in pagina_github
              and 'id="limparTudo"' in pagina_github
              and 'value="MG"' not in pagina_github
-             and "funciona melhor no computador" in pagina_github
+             and "Funciona melhor no computador" in pagina_github
              and "Carregar empresas de prova" in pagina_completa
              and "Limpar tudo" in pagina_completa)
     conferir("cartoes simples igual ao Google na pagina ativa",
@@ -516,6 +516,29 @@ def main():
                  ("Mensagem preparada, revisar antes de enviar", "Histórico",
                   "Guardar retorno, etiquetas e responsável"))
              and "Histórico" in pagina_completa)
+    conferir("temas claro e escuro caprichados na pagina ativa",
+             all(x in pagina_github for x in
+                 ('html[data-tema="claro"]', "prefers-color-scheme",
+                  "aplicarTema", "☀ Modo claro", "☾ Modo escuro",
+                  'name="color-scheme"', "mapro-tema"))
+             and "body.claro" not in pagina_github)
+    conferir("temas claro e escuro caprichados no aplicativo local",
+             all(x in pagina_completa for x in
+                 ('html[data-tema="claro"]', "prefers-color-scheme",
+                  "aplicarTema", "☀ Modo claro", "☾ Modo escuro",
+                  'name="color-scheme"'))
+             and "body.claro" not in pagina_completa)
+    conferir("sistema de design com tokens e qualidade de site",
+             all(x in pagina_github for x in
+                 ("--espaco-1", "--fonte-titulo", "prefers-reduced-motion",
+                  'name="description"', 'role="tablist"', "ArrowRight"))
+             and "--espaco-1" in pagina_completa
+             and "prefers-reduced-motion" in pagina_completa)
+    conferir("menos e mais: topo enxuto e textos curtos",
+             "Abrir no GitHub</a>" not in pagina_github.split("<main>")[0]
+             and "Funciona melhor no computador" in pagina_github
+             and "os quatro juntos. Vários bairros" in pagina_github
+             and "Arraste o cartão para outra etapa. Fica guardado." in pagina_completa)
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)

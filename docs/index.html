@@ -3,9 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. A empresa encontrada já nasce no funil, sem planilha no meio.">
+<meta name="theme-color" content="#0c0f14">
+<script>
+(function(){
+  var tema = null;
+  try{ tema = localStorage.getItem("mapro-tema"); }catch(e){}
+  if(tema !== "claro" && tema !== "escuro"){
+    tema = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches)
+      ? "claro" : "escuro";
+  }
+  document.documentElement.setAttribute("data-tema", tema);
+  var metaTema = document.querySelector('meta[name="theme-color"]');
+  if(metaTema) metaTema.setAttribute("content", tema==="claro" ? "#f7f4ec" : "#0c0f14");
+})();
+</script>
 <title>MAPro | Garimpo no Google Maps com CRM próprio</title>
 <style>
-  :root{--fundo:#0e1116;--painel:#161b23;--painel2:#1c232f;--texto:#f2f0e9;--suave:#a7b0bd;--linha:#2b3442;--destaque:#f5b921;--verde:#43d17c;--vermelho:#ff6b5e;--azul:#7ab8ff;--raio:16px}
+  :root{--raio:16px;--espaco-1:8px;--espaco-2:16px;--espaco-3:24px;--espaco-4:36px;--fonte-titulo:Georgia,'Times New Roman',serif;--fonte-texto:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--fundo:#0c0f14;--painel:#151a22;--painel2:#1d242f;--campo:#0f141c;--texto:#f5f2ea;--suave:#c2cad6;--linha:#39434f;--linha-forte:#55626f;--destaque:#ffc42e;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#5ee08d;--vermelho:#ff8a7a;--azul:#8fc2ff;--placeholder:#93a1b1;--selo-prova-fundo:#453610;--selo-prova-texto:#ffd45e;--selo-nao-fundo:#4a1712;--selo-nao-texto:#ffb0a3;--aviso-fundo:#2b2110;--sombra:0 14px 34px rgba(0,0,0,.55);color-scheme:dark}
+  html[data-tema="claro"]{--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light}
+  @media (prefers-color-scheme: light){ html:not([data-tema]){--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light} }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--fundo);color:var(--texto);line-height:1.55}
@@ -15,25 +33,28 @@
   header h1{margin:0;font-size:52px;font-weight:400;letter-spacing:-1.5px;line-height:1}
   header h1 span{color:var(--destaque);font-style:italic}
   header p{margin:8px 0 0;color:var(--suave);font-size:17px;font-style:italic}
-  .botao{background:transparent;color:var(--texto);border:1px solid var(--linha);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
-  .botao:hover{border-color:var(--destaque)}
-  .botao.forte{background:var(--destaque);color:#191203;border-color:var(--destaque);font-weight:800;font-size:16px;padding:14px 28px}
-  .botao.forte:hover{background:#ffc93d}
+  .botao{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
+  .botao:hover{border-color:var(--destaque);background:var(--painel2)}
+  .botao#tema{font-weight:800;border-color:var(--destaque);color:var(--destaque)}
+  .botao.forte{background:var(--destaque-fundo);color:var(--destaque-texto);border-color:var(--destaque-fundo);font-weight:800;font-size:16px;padding:14px 28px}
+  .botao.forte:hover{filter:brightness(1.07)}
   main{padding:8px 32px 56px;max-width:1280px;margin:0 auto}
-  .aviso{border-left:3px solid var(--destaque);color:var(--suave);padding:6px 0 6px 16px;font-size:15px;margin:0 0 14px;max-width:760px}
+  .aviso-simples{color:var(--suave);font-size:15px;margin:0 0 6px}
+  .aviso-simples strong{color:var(--texto)}
+  .aviso{background:var(--aviso-fundo);border:1px solid var(--linha);border-left:4px solid var(--destaque);border-radius:10px;padding:12px 16px;color:var(--suave);font-size:15px;margin:0 0 14px;max-width:760px}
   .aviso strong{color:var(--texto)}
-  .abas{display:flex;gap:4px;flex-wrap:wrap;margin:26px 0 30px;border-bottom:1px solid var(--linha);padding-bottom:0}
+  .abas{background:var(--painel);border:1px solid var(--linha);border-radius:14px 14px 0 0;padding:6px 10px 0;display:flex;gap:4px;flex-wrap:wrap;margin:26px 0 30px;border-bottom:1px solid var(--linha);padding-bottom:0}
   .abas button{background:none;border:none;border-bottom:3px solid transparent;color:var(--suave);padding:10px 16px;font-size:16px;cursor:pointer;margin-bottom:-1px}
   .abas button:hover{color:var(--texto)}
-  .abas button.ativa{color:var(--destaque);border-bottom-color:var(--destaque);font-weight:700}
+  .abas button.ativa{color:var(--destaque);border-bottom-color:var(--destaque);font-weight:800;background:var(--painel2);border-radius:10px 10px 0 0}
   [data-aba][hidden]{display:none !important}
   .cartao{padding:6px 0 30px;margin-bottom:10px}
   .cartao h2{margin:0 0 8px;font-size:30px;font-weight:400;letter-spacing:-.5px}
   .cartao .sub{color:var(--suave);font-size:16px;margin:0 0 22px;max-width:720px}
   form.garimpo{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
   form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
-  form.garimpo input{background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
-  form.garimpo input::placeholder{color:#5f6b7a;font-style:italic}
+  form.garimpo input{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
+  form.garimpo input::placeholder{color:var(--placeholder);font-style:italic}
   form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
   #recado{font-size:15px}
   #recado.erro{color:var(--vermelho)}
@@ -41,7 +62,7 @@
   .fila{margin-top:16px;font-size:15px;color:var(--suave)}
   .fila b{color:var(--texto)}
   .visual{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:start}
-  .mapa iframe{width:100%;height:480px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--painel)}
+  .mapa iframe{width:100%;height:480px;border:2px solid var(--linha-forte);box-shadow:var(--sombra);border-radius:var(--raio);background:var(--painel)}
   .mapa .limite{color:var(--suave);font-size:13.5px;margin-top:10px;max-width:560px}
   .empresa{border-top:1px solid var(--linha);padding:24px 2px;cursor:pointer}
   .linha-meta{color:var(--suave);font-size:15px;margin:2px 0}
@@ -50,8 +71,8 @@
   .aberto{color:var(--verde);font-weight:700}
   .fechado{color:var(--vermelho);font-weight:700}
   .pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-  .pilula{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:8px 16px;font-size:14.5px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif;background:transparent}
-  .pilula:hover{border-color:var(--azul)}
+  .pilula{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--linha-forte);border-radius:999px;padding:8px 16px;font-size:14.5px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif;background:var(--painel);font-weight:600}
+  .pilula:hover{border-color:var(--azul);background:var(--painel2)}
   .pilula.semsite{color:var(--vermelho);font-weight:700}
   .nota-discreta{color:var(--suave);font-size:14px;font-style:italic;margin:0}
   .nota-discreta b{color:var(--destaque);font-style:normal}
@@ -61,8 +82,8 @@
   .empresa:hover h3{color:var(--destaque)}
   .empresa h3{margin:0 0 4px;font-size:21px;font-weight:400;transition:color .15s}
   .selo{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;font-family:system-ui,sans-serif}
-  .selo.prova{background:#3a2f10;color:var(--destaque)}
-  .selo.naoabordar{background:#3d1414;color:var(--vermelho)}
+  .selo.prova{background:var(--selo-prova-fundo);color:var(--selo-prova-texto);border:1px solid var(--destaque)}
+  .selo.naoabordar{background:var(--selo-nao-fundo);color:var(--selo-nao-texto);border:1px solid var(--vermelho)}
   .endereco{color:var(--suave);font-size:14px;margin-bottom:14px;font-style:italic}
   .blocos{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}
   .bloco{font-size:15px;word-break:break-word}
@@ -73,34 +94,34 @@
   .tem{color:var(--verde);font-weight:700}
   .nota{font-size:26px;font-weight:400;color:var(--destaque)}
   .motivos{color:var(--suave);font-size:13.5px;font-style:italic}
-  .vazio{border:1.5px dashed var(--linha);border-radius:var(--raio);padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}
+  .vazio{border:1.5px dashed var(--linha-forte);background:var(--painel);border-radius:var(--raio);padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}
   .vazio strong{color:var(--texto);font-size:19px}
   .funil{display:flex;flex-wrap:nowrap;gap:16px;overflow-x:auto;overflow-y:hidden;padding:6px 2px 18px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
   .funil:active{cursor:grabbing}
-  .coluna{flex:0 0 262px;scroll-snap-align:start;background:var(--painel);border:1px solid var(--linha);border-radius:var(--raio);padding:16px;min-height:190px;transition:border-color .15s,box-shadow .15s}
+  .coluna{flex:0 0 262px;scroll-snap-align:start;background:var(--painel);border:1.5px solid var(--linha);box-shadow:var(--sombra);border-radius:var(--raio);padding:16px;min-height:190px;transition:border-color .15s,box-shadow .15s}
   .coluna.destino{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
   .coluna h3{margin:0 0 14px;font-size:19px;font-weight:400;display:flex;justify-content:space-between;align-items:center}
-  .coluna .contador{background:var(--painel2);border-radius:999px;padding:1px 10px;font-size:13px;font-family:system-ui,sans-serif;color:var(--suave)}
-  .soltar{border:1.5px dashed var(--linha);border-radius:12px;padding:20px 8px;text-align:center;color:var(--suave);font-size:14px;font-style:italic}
+  .coluna .contador{background:var(--painel2);border:1px solid var(--linha);font-weight:700;border-radius:999px;padding:1px 10px;font-size:13px;font-family:system-ui,sans-serif;color:var(--texto)}
+  .soltar{border:1.5px dashed var(--linha-forte);background:var(--campo);border-radius:12px;padding:20px 8px;text-align:center;color:var(--suave);font-size:14px;font-style:italic}
   .coluna.destino .soltar{border-color:var(--destaque);color:var(--destaque)}
-  .mini{background:var(--painel2);border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px}
+  .mini{background:var(--painel2);border:1.5px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px}
   .mini b{display:block;font-size:16.5px;font-weight:400;margin-bottom:4px;line-height:1.35}
   .mini .meta{color:var(--suave);font-size:13px;margin-bottom:10px}
-  .mini select{width:100%;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:9px;padding:9px;font-size:14px}
+  .mini select{width:100%;background:var(--campo);border:1.5px solid var(--linha-forte);color:var(--texto);border-radius:9px;padding:9px;font-size:14px}
   .alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--suave);font-size:11px;font-weight:700;letter-spacing:1.2px;padding:2px 0 10px;font-family:system-ui,sans-serif}
   .alca:hover{color:var(--destaque)}
   .alca:active{cursor:grabbing}
   .mini.arrastando{opacity:.45}
-  .fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.94;box-shadow:0 14px 34px rgba(0,0,0,.5);transform:rotate(2deg)}
+  .fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.96;box-shadow:var(--sombra);background:var(--painel2);color:var(--texto);transform:rotate(2deg)}
   .mini .hist{color:var(--suave);font-size:12.5px;margin-top:8px;line-height:1.5;font-style:italic}
   .filtros{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
   .filtros label{font-size:13px;color:var(--suave);text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
-  .filtros input,.filtros select{width:100%;background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:12px 14px;margin-top:7px;font-size:15px}
+  .filtros input,.filtros select{width:100%;background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:12px 14px;margin-top:7px;font-size:15px}
   .ferramentas{display:grid;grid-template-columns:1fr 1fr;gap:28px 36px}
   .ferramentas h3{font-size:20px;font-weight:400;margin:0 0 6px}
-  .ferramentas textarea,.ferramentas input,.ferramentas select{width:100%;background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:12px 14px;margin:6px 0 12px;font-size:15px}
+  .ferramentas textarea,.ferramentas input,.ferramentas select{width:100%;background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:12px 14px;margin:6px 0 12px;font-size:15px}
   .mini-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-  .mini-form input{background:var(--painel);border:1px solid var(--linha);border-radius:9px;color:var(--texto);padding:9px 11px;width:100%;font-size:14px}
+  .mini-form input{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:9px;color:var(--texto);padding:9px 11px;width:100%;font-size:14px}
   details{margin-top:14px;color:var(--suave);font-size:15px}
   summary{cursor:pointer;color:var(--azul)}
   ol.passos li{margin-bottom:10px;line-height:1.65;font-size:16.5px}
@@ -108,9 +129,6 @@
   footer{color:var(--suave);font-size:14px;padding:0 32px 36px;max-width:1280px;margin:0 auto;font-style:italic}
   footer a{color:var(--azul)}
   body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:17px} body.grande .cartao h2{font-size:34px}
-  body.claro{--fundo:#faf8f3;--painel:#ffffff;--painel2:#f3efe5;--texto:#1d2129;--suave:#5c6675;--linha:#ddd5c4;--azul:#1a5fb4}
-  body.claro .selo.prova{background:#fdf0cd}
-  body.claro .selo.naoabordar{background:#fde3e0}
   @media (max-width:900px){
     header{padding:24px 18px 14px} header h1{font-size:40px}
     main{padding:4px 18px 44px}
@@ -119,12 +137,13 @@
     .visual{grid-template-columns:1fr;gap:24px}
     .mapa iframe{height:330px}
     .blocos{grid-template-columns:1fr}
-    .abas{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .abas{background:var(--painel);border:1px solid var(--linha);border-radius:14px 14px 0 0;padding:6px 10px 0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
     .abas button{white-space:nowrap;padding:10px 12px}
     .cartao h2{font-size:25px}
     footer{padding:0 18px 30px}
   }
   @media (max-width:520px){ form.garimpo{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style>
 </head>
 <body>
@@ -134,27 +153,24 @@
     <p>Garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio.</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Abrir no GitHub</a>
-    <button class="botao" id="tema" type="button">Modo claro ou escuro</button>
-    <button class="botao" id="letras" type="button">Letras grandes</button>
+    <button class="botao" id="tema" type="button" aria-pressed="false">☀ Modo claro</button>
     <button class="botao" id="baixar" type="button">Baixar planilha</button>
   </div>
 </header>
 <main>
-  <div class="aviso"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></div>
-  <div class="aviso">Esta é a interface do MAPro ativa no GitHub, com empresas de prova claramente marcadas. A coleta de verdade roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. Aqui nada é raspado e nenhuma mensagem é enviada.</div>
+  <p class="aviso-simples"><strong>Funciona melhor no computador.</strong> No celular fica mais apertado, mas dá para usar. A coleta de verdade roda no aplicativo local; aqui nada é raspado.</p>
 
-  <nav class="abas" id="abas" aria-label="Abas do MAPro">
-    <button type="button" data-ir="garimpo" class="ativa">Garimpo</button>
-    <button type="button" data-ir="mapa">Mapa e empresas</button>
-    <button type="button" data-ir="crm">CRM</button>
-    <button type="button" data-ir="agenda">Agenda</button>
-    <button type="button" data-ir="relatorio">Relatório</button>
-    <button type="button" data-ir="ferramentas">Ferramentas</button>
+  <nav class="abas" id="abas" role="tablist" aria-label="Abas do MAPro">
+    <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Garimpo</button>
+    <button type="button" data-ir="mapa" role="tab" aria-selected="false">Mapa e empresas</button>
+    <button type="button" data-ir="crm" role="tab" aria-selected="false">CRM</button>
+    <button type="button" data-ir="agenda" role="tab" aria-selected="false">Agenda</button>
+    <button type="button" data-ir="relatorio" role="tab" aria-selected="false">Relatório</button>
+    <button type="button" data-ir="ferramentas" role="tab" aria-selected="false">Ferramentas</button>
   </nav>
   <section class="cartao" data-aba="garimpo">
     <h2>Monte o garimpo do bairro</h2>
-    <p class="sub">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para enfileirar vários bairros da mesma cidade, separe por vírgula.</p>
+    <p class="sub">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
     <form class="garimpo" id="formulario" novalidate>
       <label>1. Estado (obrigatório)<input id="estado" placeholder="exemplo: MG"></label>
       <label>2. Cidade (obrigatório)<input id="cidade" placeholder="exemplo: Belo Horizonte"></label>
@@ -175,18 +191,18 @@
       <h2>Mapa do bairro</h2>
       <p class="sub" id="mapaTitulo">Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.</p>
       <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="about:blank"></iframe>
-      <p class="limite">O mapa busca bairro, cidade e estado, que é a busca que faz o Google desenhar o contorno do bairro quando ele reconhece o bairro como lugar. Se não reconhecer, mostra a região sem a linha do contorno. Clicar numa empresa aponta o mapa para o endereço dela.</p>
+      <p class="limite">O contorno aparece quando o Google reconhece o bairro. Clicar numa empresa aponta o mapa para ela.</p>
     </div>
     <div class="cartao">
       <h2 id="tituloEmpresas">Empresas do bairro em foco</h2>
-      <p class="sub">Lista simples, igual à do Google: nome, avaliação, endereço e botões de Ligar, Rotas, Site e WhatsApp. O restante da informação separada fica atrás do toque Ver tudo. Instagram, Facebook, Linktree e WhatsApp não contam como site.</p>
+      
       <div id="empresas"></div>
     </div>
   </section>
 
   <section class="cartao" data-aba="mapa" hidden>
     <h2>Refine a lista</h2>
-    <p class="sub">Filtros combinados, tudo junto: busca por nome ou telefone, etapa, site, avaliação, nota, etiqueta e responsável.</p>
+    
     <div class="filtros">
       <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
       <label>Etapa<select id="fEtapa"><option value="">Todas</option></select></label>
@@ -211,8 +227,9 @@
 
   <section class="cartao" data-aba="ferramentas" hidden>
     <h2>Seus dados, nas suas mãos</h2>
-    <p class="sub">Tudo guardado só no navegador desta pessoa. Nenhum disparo automático, mensagem só depois de revisão manual.</p>
+    <p class="sub">Tudo guardado só no seu navegador.</p>
     <p>
+      <button class="botao" id="letras" type="button">Letras grandes</button>
       <button class="botao" id="copia" type="button">Baixar cópia de segurança</button>
       <button class="botao" id="atualizacao" type="button">Conferir atualização</button>
       <span id="atualizacaoRecado"></span>
@@ -268,7 +285,7 @@
   <section class="cartao" data-aba="crm" hidden>
     <h2>CRM próprio: funil que arrasta para o lado</h2>
     <p class="sub" id="crmFoco"></p>
-    <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado, entra no histórico e alimenta a agenda e o relatório. Quem preferir, muda pelo botão de etapa no cartão. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
+    <p class="sub">Arraste o cartão para outra etapa. Fica guardado.</p>
     <div class="funil" id="funil"></div>
   </section>
 </main>
@@ -700,16 +717,25 @@ ETAPAS.forEach(function(etapa){ var op=document.createElement("option"); op.text
   document.getElementById(id).addEventListener("input", desenharEmpresas);
   document.getElementById(id).addEventListener("change", desenharEmpresas);
 });
+function aplicarTema(tema, guardar){
+  document.documentElement.setAttribute("data-tema", tema);
+  var metaTema = document.querySelector('meta[name="theme-color"]');
+  if(metaTema) metaTema.setAttribute("content", tema==="claro" ? "#f7f4ec" : "#0c0f14");
+  var botao = document.getElementById("tema");
+  botao.textContent = tema==="claro" ? "☾ Modo escuro" : "☀ Modo claro";
+  botao.setAttribute("aria-pressed", tema==="claro" ? "true" : "false");
+  if(guardar){ try{ localStorage.setItem("mapro-tema", tema); }catch(err){} }
+}
+aplicarTema(document.documentElement.getAttribute("data-tema") || "escuro", false);
 document.getElementById("tema").addEventListener("click", function(){
-  document.body.classList.toggle("claro");
-  try{ localStorage.setItem("mapro-tema", document.body.classList.contains("claro")?"claro":"escuro"); }catch(err){}
+  var atual = document.documentElement.getAttribute("data-tema");
+  aplicarTema(atual==="claro" ? "escuro" : "claro", true);
 });
 document.getElementById("letras").addEventListener("click", function(){
   document.body.classList.toggle("grande");
   try{ localStorage.setItem("mapro-letras", document.body.classList.contains("grande")?"grande":"normal"); }catch(err){}
 });
 try{
-  if(localStorage.getItem("mapro-tema")==="claro") document.body.classList.add("claro");
   if(localStorage.getItem("mapro-letras")==="grande") document.body.classList.add("grande");
 }catch(err){}
 document.getElementById("copia").addEventListener("click", function(){
@@ -813,12 +839,23 @@ function mostrarAba(nome){
     sec.hidden = sec.getAttribute("data-aba") !== nome;
   });
   document.querySelectorAll("#abas button").forEach(function(b){
-    b.classList.toggle("ativa", b.getAttribute("data-ir") === nome);
+    var ativa = b.getAttribute("data-ir") === nome;
+    b.classList.toggle("ativa", ativa);
+    b.setAttribute("aria-selected", ativa ? "true" : "false");
   });
   try{ history.replaceState(null, "", "#" + nome); }catch(err){}
 }
 document.querySelectorAll("#abas button").forEach(function(b){
   b.addEventListener("click", function(){ mostrarAba(b.getAttribute("data-ir")); });
+});
+document.getElementById("abas").addEventListener("keydown", function(ev){
+  if(ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+  var botoes = Array.prototype.slice.call(document.querySelectorAll("#abas button"));
+  var atual = botoes.indexOf(document.activeElement);
+  if(atual < 0) return;
+  var proximo = (atual + (ev.key === "ArrowRight" ? 1 : -1) + botoes.length) % botoes.length;
+  botoes[proximo].focus();
+  mostrarAba(botoes[proximo].getAttribute("data-ir"));
 });
 var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";

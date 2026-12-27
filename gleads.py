@@ -1454,106 +1454,125 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     return """<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. A empresa encontrada já nasce no funil, sem planilha no meio.">
+<meta name="theme-color" content="#0c0f14">
+<script>
+(function(){
+  var tema = null;
+  try{ tema = localStorage.getItem("mapro-tema"); }catch(e){}
+  if(tema !== "claro" && tema !== "escuro"){
+    tema = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches)
+      ? "claro" : "escuro";
+  }
+  document.documentElement.setAttribute("data-tema", tema);
+  var metaTema = document.querySelector('meta[name="theme-color"]');
+  if(metaTema) metaTema.setAttribute("content", tema==="claro" ? "#f7f4ec" : "#0c0f14");
+})();
+</script>
 <title>MAPro, garimpo com CRM dentro</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#101418;color:#e8edf2}
-header.topo{padding:16px 20px;background:#171d24}
-h1{margin:0;font-size:22px} .sub{color:#9fb0c0;margin:4px 0 0}
-form.garimpo{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;background:#171d24;border-top:1px solid #26303b}
-form.garimpo label{font-size:12px;color:#9fb0c0;display:flex;flex-direction:column;gap:4px}
-input,select{background:#0d1116;color:#e8edf2;border:1px solid #33404e;border-radius:8px;padding:9px}
-button{background:#f5c518;color:#111;border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer}
-.baixar-planilha{float:right;color:#9fb0c0;font-size:12px;border:1px solid #33404e;border-radius:8px;padding:6px 10px;text-decoration:none}
-.lotes{padding:4px 20px;color:#9fb0c0;font-size:13px}.lotes h2{font-size:14px;color:#e8edf2}
-.aviso{margin:12px 20px;padding:12px;background:#3a2f10;border:1px solid #f5c518;border-radius:8px}
+:root{--raio:16px;--espaco-1:8px;--espaco-2:16px;--espaco-3:24px;--espaco-4:36px;--fonte-titulo:Georgia,'Times New Roman',serif;--fonte-texto:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--fundo:#0c0f14;--painel:#151a22;--painel2:#1d242f;--campo:#0f141c;--texto:#f5f2ea;--suave:#c2cad6;--linha:#39434f;--linha-forte:#55626f;--destaque:#ffc42e;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#5ee08d;--vermelho:var(--vermelho);--azul:#8fc2ff;--placeholder:#93a1b1;--selo-prova-fundo:#453610;--selo-prova-texto:#ffd45e;--selo-nao-fundo:#4a1712;--selo-nao-texto:#ffb0a3;--aviso-fundo:#2b2110;--sombra:0 14px 34px rgba(0,0,0,.55);color-scheme:dark}
+html[data-tema="claro"]{--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light}
+@media (prefers-color-scheme: light){ html:not([data-tema]){--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light} }
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
+header.topo{padding:16px 20px;background:var(--painel)}
+h1{margin:0;font-size:22px} .sub{color:var(--suave);margin:4px 0 0}
+form.garimpo{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;background:var(--painel);border-top:1px solid var(--linha)}
+form.garimpo label{font-size:12px;color:var(--suave);display:flex;flex-direction:column;gap:4px}
+input,select{background:var(--campo);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:8px;padding:9px}
+button{background:var(--destaque-fundo);color:var(--destaque-texto);}
+button.secundario{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);font-weight:600}
+button#tema{border-color:var(--destaque);color:var(--destaque);font-weight:800}
+button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer}
+.baixar-planilha{float:right;color:var(--suave);font-size:12px;border:1px solid var(--linha-forte);border-radius:8px;padding:6px 10px;text-decoration:none}
+.lotes{padding:4px 20px;color:var(--suave);font-size:13px}.lotes h2{font-size:14px;color:var(--texto)}
+.aviso{margin:12px 20px;padding:12px;background:var(--aviso-fundo);color:var(--texto);border:1px solid var(--linha);border-left:4px solid var(--destaque);border-radius:10px}
 .visual{display:flex;gap:14px;padding:16px 20px;align-items:flex-start}
 .lado-mapa{flex:1.1;position:sticky;top:12px}
 .lado-empresas{flex:1;min-width:320px}
 .lado-mapa h2,.lado-empresas h2{font-size:16px;margin:0 0 10px}
-#mapa{width:100%;height:520px;border:1px solid #26303b;border-radius:12px;background:#0d1116}
-.limite-mapa{color:#9fb0c0;font-size:12px;line-height:1.5}
-.empresa{background:#171d24;border:1px solid #26303b;border-radius:12px;padding:12px;margin-bottom:12px;cursor:pointer}
-.empresa.destacada{border-color:#f5c518;box-shadow:0 0 0 2px #f5c518}
+#mapa{width:100%;height:520px;border:2px solid var(--linha-forte);box-shadow:var(--sombra);border-radius:12px;background:var(--campo)}
+.limite-mapa{color:var(--suave);font-size:12px;line-height:1.5}
+.empresa{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-bottom:12px;cursor:pointer}
+.empresa.destacada{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
 .empresa header{display:flex;gap:6px;align-items:center;justify-content:space-between}
 .empresa h3{margin:0 0 2px;font-size:20px;font-weight:400}
-.linha-meta{color:#9fb0c0;font-size:14px;margin:2px 0}
-.linha-meta .estrela{color:#f5c518}
-.linha-local{color:#9fb0c0;font-size:14px;margin:2px 0 12px}
-.aberto{color:#7ee2a0;font-weight:700}.fechado{color:#ff8a7a;font-weight:700}
+.linha-meta{color:var(--suave);font-size:14px;margin:2px 0}
+.linha-meta .estrela{color:var(--destaque)}
+.linha-local{color:var(--suave);font-size:14px;margin:2px 0 12px}
+.aberto{color:var(--verde);font-weight:700}.fechado{color:var(--vermelho);font-weight:700}
 .pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
-.pilula{display:inline-flex;align-items:center;gap:6px;border:1px solid #33404e;border-radius:999px;padding:7px 15px;font-size:14px;color:#7ab8ff;text-decoration:none;font-family:system-ui,sans-serif}
-.pilula:hover{border-color:#7ab8ff}
-.pilula.semsite{color:#ff8a7a;font-weight:700}
-.nota-discreta{color:#9fb0c0;font-size:13.5px;font-style:italic;margin:0}
-.nota-discreta b{color:#f5c518;font-style:normal}
-details.vertudo{margin-top:8px}details.vertudo>summary{font-size:14px;font-family:system-ui,sans-serif;cursor:pointer;color:#7ab8ff}
-.empresa .local{color:#9fb0c0;font-size:12px;margin:4px 0 8px}
-.bloco{display:flex;gap:10px;padding:6px 0;border-top:1px solid #26303b;font-size:13px}
-.bloco .rotulo{min-width:150px;color:#9fb0c0;font-weight:700}
-.bloco a{color:#f5c518;word-break:break-all}
-.bloco.site-tem .valor{color:#7ee2a0}
-.bloco.site-nao_tem .valor,.bloco.site-so_rede_social .valor{color:#f5c518;font-weight:700}
-@media(max-width:900px){.visual{flex-direction:column}.lado-mapa{position:static;width:100%}}
+.pilula{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--linha-forte);background:var(--painel);font-weight:600;border-radius:999px;padding:7px 15px;font-size:14px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif}
+.pilula:hover{border-color:var(--azul)}
+.pilula.semsite{color:var(--vermelho);font-weight:700}
+.nota-discreta{color:var(--suave);font-size:13.5px;font-style:italic;margin:0}
+.nota-discreta b{color:var(--destaque);font-style:normal}
+details.vertudo{margin-top:8px}details.vertudo>summary{font-size:14px;font-family:system-ui,sans-serif;cursor:pointer;color:var(--azul)}
+.empresa .local{color:var(--suave);font-size:12px;margin:4px 0 8px}
+.bloco{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--linha);font-size:13px}
+.bloco .rotulo{min-width:150px;color:var(--suave);font-weight:700}
+.bloco a{color:var(--destaque);word-break:break-all}
+.bloco.site-tem .valor{color:var(--verde)}
+.bloco.site-nao_tem .valor,.bloco.site-so_rede_social .valor{color:var(--destaque);font-weight:700}
+@media(max-width:900px){.visual{flex-direction:column}.lado-mapa{position:static;width:100%}.lado-empresas{min-width:0;width:100%}form.garimpo label{flex:1 1 140px;min-width:0}form.garimpo input,form.garimpo select{width:100%;box-sizing:border-box}}
 .funil{display:flex;flex-wrap:nowrap;gap:12px;padding:16px 20px;overflow-x:auto;overflow-y:hidden;align-items:flex-start;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
-.coluna{flex:0 0 290px;scroll-snap-align:start;background:#171d24;border:1px solid #26303b;border-radius:12px;padding:10px;min-height:180px;transition:border-color .15s,box-shadow .15s}
-.coluna.destino{border-color:#f5c518;box-shadow:0 0 0 2px #f5c518}
-.contador{background:#26303b;border-radius:999px;padding:1px 9px}
-.soltar{border:1.5px dashed #33404e;border-radius:10px;padding:18px 8px;text-align:center;color:#9fb0c0;font-size:13px}
-.coluna.destino .soltar{border-color:#f5c518;color:#f5c518}
-.alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#9fb0c0;font-size:12px;font-weight:700;letter-spacing:.5px;padding:2px 0 8px}
+.coluna{flex:0 0 290px;scroll-snap-align:start;background:var(--painel);border:1.5px solid var(--linha);box-shadow:var(--sombra);border-radius:12px;padding:10px;min-height:180px;transition:border-color .15s,box-shadow .15s}
+.coluna.destino{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
+.contador{background:var(--painel2);border:1px solid var(--linha);font-weight:700;color:var(--texto);border-radius:999px;padding:1px 9px}
+.soltar{border:1.5px dashed var(--linha-forte);border-radius:10px;padding:18px 8px;text-align:center;color:var(--suave);font-size:13px}
+.coluna.destino .soltar{border-color:var(--destaque);color:var(--destaque)}
+.alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--suave);font-size:12px;font-weight:700;letter-spacing:.5px;padding:2px 0 8px}
 .cartao.arrastando{opacity:.45}
-.fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.92;box-shadow:0 10px 28px rgba(0,0,0,.45);transform:rotate(2deg)}
-.coluna h2{font-size:15px;margin:4px 2px 10px}.coluna small{color:#9fb0c0}
-.cartao{background:#0d1116;border:1px solid #26303b;border-radius:10px;padding:10px;margin-bottom:10px}
-.cartao p{margin:5px 0;font-size:13px;color:#c4d0dc}
+.fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.96;box-shadow:var(--sombra);background:var(--painel2);color:var(--texto);transform:rotate(2deg)}
+.coluna h2{font-size:15px;margin:4px 2px 10px}.coluna small{color:var(--suave)}
+.cartao{background:var(--painel2);border:1.5px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:10px}
+.cartao p{margin:5px 0;font-size:13px;color:var(--suave)}
 .cartao header{display:flex;gap:6px;align-items:center;justify-content:space-between}
-.nota{background:#f5c518;color:#111;font-weight:800;border-radius:999px;padding:2px 9px}
-.selo{font-size:10px;border-radius:999px;padding:2px 7px;background:#33404e}
-.selo.nao{background:#7a1f1f;color:#fff}
-.motivos{color:#f5c518 !important}
+.nota{background:var(--destaque-fundo);color:var(--destaque-texto);font-weight:800;border-radius:999px;padding:2px 9px}
+.selo{font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px;background:var(--selo-prova-fundo);color:var(--selo-prova-texto);border:1px solid var(--destaque)}
+.selo.nao{background:var(--selo-nao-fundo);color:var(--selo-nao-texto);border-color:var(--vermelho)}
+.motivos{color:var(--destaque) !important}
 .acoes{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
-.acoes button{background:#26303b;color:#e8edf2;padding:5px 8px;font-size:11px;font-weight:400}
-details{font-size:12px;color:#9fb0c0}
-.painel{margin:14px 20px;padding:14px 16px;background:#171d24;border:1px solid #26303b;border-radius:12px}
-.painel h2{font-size:16px;margin:0 0 8px}.painel li,.painel p{font-size:13px;color:#c4d0dc;line-height:1.55}
-.botao-link{display:inline-block;margin:0 8px 8px 0;color:#f5c518;border:1px solid #33404e;border-radius:8px;padding:7px 11px;text-decoration:none;font-size:13px}
+.acoes button{background:var(--painel2);color:var(--texto);border:1px solid var(--linha-forte);padding:5px 8px;font-size:11px;font-weight:400}
+details{font-size:12px;color:var(--suave)}
+.painel{margin:14px 20px;padding:14px 16px;background:var(--painel);border:1px solid var(--linha);border-radius:12px}
+.painel h2{font-size:16px;margin:0 0 8px}.painel li,.painel p{font-size:13px;color:var(--suave);line-height:1.55}
+.botao-link{display:inline-block;margin:0 8px 8px 0;color:var(--destaque);border:1px solid var(--linha-forte);border-radius:8px;padding:7px 11px;text-decoration:none;font-size:13px}
 .mini-form{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .mini-form input{padding:6px;font-size:12px;max-width:160px}
 .mini-form button{padding:6px 9px;font-size:11px}
-textarea{background:#0d1116;color:#e8edf2;border:1px solid #33404e;border-radius:8px;padding:9px}
+textarea{background:var(--campo);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:8px;padding:9px}
 body.grande{font-size:19px} body.grande .cartao p,body.grande .bloco,body.grande .painel li{font-size:16px}
-body.claro{background:#f4f6f8;color:#17202a}
-body.claro header.topo,body.claro form.garimpo,body.claro .coluna,body.claro .empresa,body.claro .painel{background:#fff;border-color:#d5dde6}
-body.claro .cartao{background:#f8fafc;border-color:#d5dde6}
-body.claro .cartao p,body.claro .painel li,body.claro .painel p{color:#33404e}
-body.claro input,body.claro select,body.claro textarea{background:#fff;color:#17202a;border-color:#b9c6d4}
 
 /* desenho editorial limpo */
 body{font-family:Georgia,"Times New Roman",serif;line-height:1.55}
 button,input,select,textarea{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-:focus-visible{outline:3px solid #f5c518;outline-offset:2px}
+:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}
 header.topo{padding:30px 32px 18px}
 header.topo h1{font-size:46px;font-weight:400;letter-spacing:-1px}
-.painel{margin:22px 32px;padding:6px 0 10px;background:none;border:none;border-top:1px solid #26303b;border-radius:0}
+.painel{margin:22px 32px;padding:6px 0 10px;background:none;border:none;border-top:1.5px solid var(--linha);border-radius:0}
 .painel h2{font-size:26px;font-weight:400}
 form.garimpo{padding:18px 32px;gap:16px}
 form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-radius:12px}
 .visual{padding:10px 32px;gap:36px}
-.empresa{border:none;border-top:1px solid #26303b;border-radius:0;padding:20px 2px;background:none}
-.empresa.destacada{box-shadow:none;border-top-color:#f5c518}
+.empresa{border:none;border-top:1px solid var(--linha);border-radius:0;padding:20px 2px;background:none}
+.empresa.destacada{box-shadow:none;border-top-color:var(--destaque)}
 .bloco{border-top:none;padding:8px 0}
 .funil{padding:16px 32px 26px}
 .coluna{border-radius:16px;padding:16px}
 .cartao{border-radius:12px;padding:14px}
 @media(max-width:900px){header.topo,form.garimpo,.visual,.funil{padding-left:18px;padding-right:18px}.painel{margin-left:18px;margin-right:18px}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style></head><body>
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
-<p><button type="button" onclick="alternarTema()">Modo claro ou escuro</button>
-<button type="button" onclick="alternarLetras()">Letras grandes</button></p>
+<p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
+<button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
 <p class="sub"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></p>
 <p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p></header>
 """ + aviso_html + """
-<p class="sub" style="padding:10px 20px 0">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para varrer vários bairros da mesma cidade, separe por vírgula: Savassi, Lourdes, Centro. Cada lote entra marcado com seu bairro.</p>
+<p class="sub" style="padding:10px 20px 0">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
 <form class="garimpo" method="post" action="/garimpar">
 <label>1. Estado (obrigatório)<input name="estado" placeholder="exemplo: MG" required></label>
 <label>2. Cidade (obrigatória)<input name="cidade" placeholder="exemplo: Belo Horizonte" required></label>
@@ -1562,8 +1581,8 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <label>O que você quer vender<input name="oferta" placeholder="site e marketing para clínicas"></label>
 <label>Modo<select name="modo"><option value="detalhado">Detalhado: abre cada ficha, pega telefone e site</option><option value="rapido">Rápido: só a lista, sem abrir ficha</option></select></label>
 <button type="submit">Garimpar e jogar no funil</button>
-<button type="submit" formaction="/prova" formnovalidate>Carregar empresas de prova</button>
-<button type="submit" formaction="/limpar" formnovalidate>Limpar tudo</button>
+<button class="secundario" type="submit" formaction="/prova" formnovalidate>Carregar empresas de prova</button>
+<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar tudo</button>
 </form>
 <form class="garimpo" method="get" action="/">
 <label>Filtrar estado<input name="estado" value=\"""" + estado + """\"></label>
@@ -1579,10 +1598,11 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <label>Responsável<input name="responsavel"></label>
 <button type="submit">Filtrar funil</button>
 </form>
-""" + aviso_agenda + agenda_html + relatorio_html + ferramentas_html + lotes_html + tela_visual + """
+""" + aviso_agenda + tela_visual + """
 <section class="painel"><h2>CRM próprio: funil que arrasta para o lado</h2>
-<p>Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado no histórico e alimenta a agenda e o relatório. Quem preferir, usa os botões de etapa no cartão. Tudo dentro da própria ferramenta, nenhum CRM de fora.</p></section>
+<p>Arraste o cartão para outra etapa. Fica guardado.</p></section>
 <main class="funil" id="funil">""" + colunas + """</main>
+""" + agenda_html + relatorio_html + ferramentas_html + lotes_html + """
 <script>
 function apontarMapa(cartao, ev){
   if(ev && ev.target.closest('a,summary,input,button,select,textarea,label,details')) return;
@@ -1591,12 +1611,23 @@ function apontarMapa(cartao, ev){
   var mapa = document.getElementById('mapa');
   if(mapa && cartao.dataset.mapa){ mapa.src = cartao.dataset.mapa; }
 }
-function alternarTema(){ document.body.classList.toggle('claro');
-  try{ localStorage.setItem('mapro-tema', document.body.classList.contains('claro') ? 'claro' : 'escuro'); }catch(e){} }
+function aplicarTema(tema, guardar){
+  document.documentElement.setAttribute('data-tema', tema);
+  var metaTema = document.querySelector('meta[name="theme-color"]');
+  if(metaTema) metaTema.setAttribute('content', tema === 'claro' ? '#f7f4ec' : '#0c0f14');
+  var botao = document.getElementById('tema');
+  if(botao){ botao.textContent = tema === 'claro' ? '☾ Modo escuro' : '☀ Modo claro';
+             botao.setAttribute('aria-pressed', tema === 'claro' ? 'true' : 'false'); }
+  if(guardar){ try{ localStorage.setItem('mapro-tema', tema); }catch(e){} }
+}
+function alternarTema(){
+  var atual = document.documentElement.getAttribute('data-tema');
+  aplicarTema(atual === 'claro' ? 'escuro' : 'claro', true);
+}
+aplicarTema(document.documentElement.getAttribute('data-tema') || 'escuro', false);
 function alternarLetras(){ document.body.classList.toggle('grande');
   try{ localStorage.setItem('mapro-letras', document.body.classList.contains('grande') ? 'grande' : 'normal'); }catch(e){} }
-try{ if(localStorage.getItem('mapro-tema') === 'claro') document.body.classList.add('claro');
-     if(localStorage.getItem('mapro-letras') === 'grande') document.body.classList.add('grande'); }catch(e){}
+try{ if(localStorage.getItem('mapro-letras') === 'grande') document.body.classList.add('grande'); }catch(e){}
 function mover(id, etapa){
   fetch('/mover', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:'id=' + id + '&etapa=' + encodeURIComponent(etapa)}).then(function(){ location.reload(); });
