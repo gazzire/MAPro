@@ -988,7 +988,8 @@ function desenharEmpresas(){
     + Object.keys(selecionadas).length + ' selecionados</strong></p>'
     + '<button class="botao" type="button" id="selecionarFiltrados">Selecionar todos os filtrados</button> '
     + '<button class="botao forte" type="button" id="enviarSelecionados">Enviar selecionados para o CRM</button> '
-    + '<span id="escolhaRecado"></span></div>';
+    + '<span id="escolhaRecado"></span></div>'
+    + '<p id="situacaoFontes" class="linha-meta">'+esc(textoFontes())+'</p>';
   caixa.innerHTML = barra + lista.map(function(e){
     var escolha = noCrm(e)
       ? '<label class="escolha"><input type="checkbox" checked disabled> Já está no CRM</label>'
@@ -1401,7 +1402,29 @@ function mesmaEmpresa(a, b){
   return !!a.endereco && normalizar(a.endereco) === normalizar(b.endereco);
 }
 function vazio(v){ return v === undefined || v === null || v === "" || v === 0; }
+// Repetidas que sobraram de consultas antigas: fica a que tem o seu trabalho.
+function tirarRepetidas(){
+  var vistos = {};
+  function peso(e){ return (noCrm(e)?4:0) + (e.etapa && e.etapa!=="Novo"?2:0) + (e.rodada?1:0); }
+  for(var i=EMPRESAS.length-1;i>=0;i--){
+    var e = EMPRESAS[i]; if(!e.codigoLugar || ehProva(e)) continue;
+    var j = vistos[e.codigoLugar];
+    if(!j){ vistos[e.codigoLugar] = e; continue; }
+    if(peso(e) > peso(j)){ EMPRESAS.splice(EMPRESAS.indexOf(j),1); vistos[e.codigoLugar] = e; }
+    else EMPRESAS.splice(i,1);
+  }
+}
+var SITUACAO_FONTES = {};
+function textoFontes(){
+  return Object.keys(SITUACAO_FONTES).map(function(f){ return f+": "+SITUACAO_FONTES[f]; }).join(" | ");
+}
+function marcarFonte(fonte, texto){
+  SITUACAO_FONTES[fonte] = texto;
+  var el = document.getElementById("situacaoFontes");
+  if(el) el.textContent = textoFontes();
+}
 function juntarEmpresasDoLocal(novas, fonte, rodada){
+  tirarRepetidas();
   (novas||[]).forEach(function(nova){
     var achada = EMPRESAS.filter(function(e){ return !ehProva(e) && mesmaEmpresa(e, nova); })[0];
     if(!achada){
@@ -1487,7 +1510,9 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
   // O computador e o servidor buscam ao mesmo tempo. Quem chega primeiro ja
   // aparece na tela; o outro soma o que faltou, sem repetir empresa.
   var chegou = false, falhas = [], rodada = new Date().toISOString();
+  SITUACAO_FONTES = {};
   function receber(promessa, fonte){
+    marcarFonte(fonte, "buscando...");
     return promessa.then(function(resp){
       return resp.json().then(function(dados){
         if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
@@ -1499,12 +1524,17 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
       });
       salvarColetasReais();
       juntarEmpresasDoLocal(dados.empresas, fonte, rodada);
+      marcarFonte(fonte, dados.empresas.length + " empresas");
       var primeira = !chegou; chegou = true;
       estadoConsulta = {tipo:"pronto", mensagem:""};
       desenharEstadoColeta();
       desenharTudo();
       if(primeira && typeof mostrarAba === "function") mostrarAba("mapa");
-    }).catch(function(erro){ falhas.push(erro); });
+    }).catch(function(erro){
+      var m = String(erro && erro.message || erro);
+      marcarFonte(fonte, m === "sem-servidor" || /fetch|abort/i.test(m) ? "não respondeu" : m);
+      falhas.push(erro);
+    });
   }
   Promise.all([receber(tentarLocal(), "seu computador"), receber(tentarServidor(4), "servidor")]).then(function(){
     if(chegou) return;
