@@ -3210,8 +3210,8 @@ class Manipulador(BaseHTTPRequestHandler):
 
     def origem_permitida(self):
         origem = self.headers.get("Origin") or ""
-        if origem in ("https://gazzire.github.io", "http://127.0.0.1:8765",
-                      "http://localhost:8765"):
+        if origem == "https://gazzire.github.io" or re.fullmatch(
+                r"http://(127\.0\.0\.1|localhost)(:\d+)?", origem):
             return origem
         return ""
 
