@@ -5,90 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAPro | Garimpo no Google Maps com CRM próprio</title>
 <style>
-  :root{--fundo:#0f1420;--painel:#171e2e;--painel2:#1e2740;--texto:#eef2f8;--suave:#9fb0c7;--linha:#2a3652;--destaque:#ffb020;--verde:#2ecc71;--vermelho:#ff5c5c;--azul:#4da3ff}
+  :root{--fundo:#0e1116;--painel:#161b23;--painel2:#1c232f;--texto:#f2f0e9;--suave:#a7b0bd;--linha:#2b3442;--destaque:#f5b921;--verde:#43d17c;--vermelho:#ff6b5e;--azul:#7ab8ff;--raio:16px}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
-  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--linha);flex-wrap:wrap}
-  header h1{margin:0;font-size:26px;letter-spacing:.5px}
-  header h1 span{color:var(--destaque)}
-  header p{margin:2px 0 0;color:var(--suave);font-size:14px}
-  .botao{background:var(--painel2);color:var(--texto);border:1px solid var(--linha);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--fundo);color:var(--texto);line-height:1.55}
+  button,input,select,textarea{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  :focus-visible{outline:3px solid var(--destaque);outline-offset:2px;border-radius:6px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:34px 32px 22px;max-width:1280px;margin:0 auto;flex-wrap:wrap}
+  header h1{margin:0;font-size:52px;font-weight:400;letter-spacing:-1.5px;line-height:1}
+  header h1 span{color:var(--destaque);font-style:italic}
+  header p{margin:8px 0 0;color:var(--suave);font-size:17px;font-style:italic}
+  .botao{background:transparent;color:var(--texto);border:1px solid var(--linha);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
   .botao:hover{border-color:var(--destaque)}
-  .botao.forte{background:var(--destaque);color:#1a1200;border-color:var(--destaque);font-weight:700}
-  main{padding:16px 20px 40px;max-width:1400px;margin:0 auto}
-  .aviso{background:#2a2110;border:1px solid #6b5316;color:#ffd98a;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px}
-  .cartao{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:16px}
-  .cartao h2{margin:0 0 6px;font-size:18px}
-  .cartao .sub{color:var(--suave);font-size:14px;margin:0 0 14px}
-  form.garimpo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:6px}
-  form.garimpo input{background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:11px 12px;font-size:15px;width:100%}
-  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  #recado{font-size:14px}
+  .botao.forte{background:var(--destaque);color:#191203;border-color:var(--destaque);font-weight:800;font-size:16px;padding:14px 28px}
+  .botao.forte:hover{background:#ffc93d}
+  main{padding:8px 32px 56px;max-width:1280px;margin:0 auto}
+  .aviso{border-left:3px solid var(--destaque);color:var(--suave);padding:6px 0 6px 16px;font-size:15px;margin:0 0 14px;max-width:760px}
+  .aviso strong{color:var(--texto)}
+  .abas{display:flex;gap:4px;flex-wrap:wrap;margin:26px 0 30px;border-bottom:1px solid var(--linha);padding-bottom:0}
+  .abas button{background:none;border:none;border-bottom:3px solid transparent;color:var(--suave);padding:10px 16px;font-size:16px;cursor:pointer;margin-bottom:-1px}
+  .abas button:hover{color:var(--texto)}
+  .abas button.ativa{color:var(--destaque);border-bottom-color:var(--destaque);font-weight:700}
+  [data-aba][hidden]{display:none !important}
+  .cartao{padding:6px 0 30px;margin-bottom:10px}
+  .cartao h2{margin:0 0 8px;font-size:30px;font-weight:400;letter-spacing:-.5px}
+  .cartao .sub{color:var(--suave);font-size:16px;margin:0 0 22px;max-width:720px}
+  form.garimpo{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
+  form.garimpo input{background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
+  form.garimpo input::placeholder{color:#5f6b7a;font-style:italic}
+  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  #recado{font-size:15px}
   #recado.erro{color:var(--vermelho)}
   #recado.ok{color:var(--verde)}
-  .fila{margin-top:12px;font-size:14px;color:var(--suave)}
+  .fila{margin-top:16px;font-size:15px;color:var(--suave)}
   .fila b{color:var(--texto)}
-  .visual{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-  .mapa iframe{width:100%;height:460px;border:0;border-radius:12px;background:var(--painel2)}
-  .mapa .limite{color:var(--suave);font-size:13px;margin-top:8px}
-  .empresa{background:var(--painel2);border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:12px;cursor:pointer}
-  .empresa:hover{border-color:var(--azul)}
-  .empresa h3{margin:0 0 4px;font-size:16px}
-  .selo{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .visual{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:start}
+  .mapa iframe{width:100%;height:480px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--painel)}
+  .mapa .limite{color:var(--suave);font-size:13.5px;margin-top:10px;max-width:560px}
+  .empresa{border-top:1px solid var(--linha);padding:20px 2px;cursor:pointer}
+  .empresa:first-child{border-top:none;padding-top:4px}
+  .empresa:hover h3{color:var(--destaque)}
+  .empresa h3{margin:0 0 4px;font-size:21px;font-weight:400;transition:color .15s}
+  .selo{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;font-family:system-ui,sans-serif}
   .selo.prova{background:#3a2f10;color:var(--destaque)}
   .selo.naoabordar{background:#3d1414;color:var(--vermelho)}
-  .endereco{color:var(--suave);font-size:13px;margin-bottom:10px}
-  .blocos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .bloco{background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:8px 10px;font-size:13px;word-break:break-word}
-  .bloco .rotulo{display:block;color:var(--suave);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
+  .endereco{color:var(--suave);font-size:14px;margin-bottom:14px;font-style:italic}
+  .blocos{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}
+  .bloco{font-size:15px;word-break:break-word}
+  .bloco .rotulo{display:block;color:var(--suave);font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;font-family:system-ui,sans-serif}
   .bloco a{color:var(--azul);text-decoration:none}
+  .bloco a:hover{text-decoration:underline}
   .sem{color:var(--vermelho);font-weight:700}
   .tem{color:var(--verde);font-weight:700}
-  .nota{font-size:20px;font-weight:800;color:var(--destaque)}
-  .motivos{color:var(--suave);font-size:12px}
-  .abas{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-  .abas button{background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}
-  .abas button.ativa{background:var(--destaque);color:#111;border-color:var(--destaque)}
-  [data-aba][hidden]{display:none !important}
-  .vazio{border:1.5px dashed var(--linha);border-radius:12px;padding:22px;text-align:center;color:var(--suave);line-height:1.6}
-  .funil{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 14px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
+  .nota{font-size:26px;font-weight:400;color:var(--destaque)}
+  .motivos{color:var(--suave);font-size:13.5px;font-style:italic}
+  .vazio{border:1.5px dashed var(--linha);border-radius:var(--raio);padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}
+  .vazio strong{color:var(--texto);font-size:19px}
+  .funil{display:flex;flex-wrap:nowrap;gap:16px;overflow-x:auto;overflow-y:hidden;padding:6px 2px 18px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
   .funil:active{cursor:grabbing}
-  .coluna{flex:0 0 250px;scroll-snap-align:start;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-height:160px;transition:border-color .15s,box-shadow .15s}
+  .coluna{flex:0 0 262px;scroll-snap-align:start;background:var(--painel);border:1px solid var(--linha);border-radius:var(--raio);padding:16px;min-height:190px;transition:border-color .15s,box-shadow .15s}
   .coluna.destino{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
-  .coluna .contador{background:var(--painel2);border-radius:999px;padding:1px 9px;font-size:12px}
-  .soltar{border:1.5px dashed var(--linha);border-radius:10px;padding:16px 8px;text-align:center;color:var(--suave);font-size:13px}
+  .coluna h3{margin:0 0 14px;font-size:19px;font-weight:400;display:flex;justify-content:space-between;align-items:center}
+  .coluna .contador{background:var(--painel2);border-radius:999px;padding:1px 10px;font-size:13px;font-family:system-ui,sans-serif;color:var(--suave)}
+  .soltar{border:1.5px dashed var(--linha);border-radius:12px;padding:20px 8px;text-align:center;color:var(--suave);font-size:14px;font-style:italic}
   .coluna.destino .soltar{border-color:var(--destaque);color:var(--destaque)}
-  .alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--suave);font-size:12px;font-weight:700;letter-spacing:.5px;padding:4px 0 8px}
+  .mini{background:var(--painel2);border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px}
+  .mini b{display:block;font-size:16.5px;font-weight:400;margin-bottom:4px;line-height:1.35}
+  .mini .meta{color:var(--suave);font-size:13px;margin-bottom:10px}
+  .mini select{width:100%;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:9px;padding:9px;font-size:14px}
+  .alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--suave);font-size:11px;font-weight:700;letter-spacing:1.2px;padding:2px 0 10px;font-family:system-ui,sans-serif}
+  .alca:hover{color:var(--destaque)}
   .alca:active{cursor:grabbing}
   .mini.arrastando{opacity:.45}
-  .fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.92;box-shadow:0 10px 28px rgba(0,0,0,.45);transform:rotate(2deg)}
-  .mini .hist{color:var(--suave);font-size:12px;margin-top:6px;line-height:1.45}
-  .coluna h3{margin:0 0 10px;font-size:14px;color:var(--suave);text-transform:uppercase;letter-spacing:.6px}
-  .mini{background:var(--painel2);border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px}
-  .mini b{display:block;font-size:14px;margin-bottom:2px}
-  .mini .meta{color:var(--suave);font-size:12px;margin-bottom:8px}
-  .mini select{width:100%;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:8px;padding:7px;font-size:13px}
-  footer{color:var(--suave);font-size:13px;padding:0 20px 30px;max-width:1400px;margin:0 auto}
+  .fantasma{position:fixed;z-index:99;pointer-events:none;opacity:.94;box-shadow:0 14px 34px rgba(0,0,0,.5);transform:rotate(2deg)}
+  .mini .hist{color:var(--suave);font-size:12.5px;margin-top:8px;line-height:1.5;font-style:italic}
+  .filtros{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .filtros label{font-size:13px;color:var(--suave);text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
+  .filtros input,.filtros select{width:100%;background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:12px 14px;margin-top:7px;font-size:15px}
+  .ferramentas{display:grid;grid-template-columns:1fr 1fr;gap:28px 36px}
+  .ferramentas h3{font-size:20px;font-weight:400;margin:0 0 6px}
+  .ferramentas textarea,.ferramentas input,.ferramentas select{width:100%;background:var(--painel);border:1px solid var(--linha);border-radius:12px;color:var(--texto);padding:12px 14px;margin:6px 0 12px;font-size:15px}
+  .mini-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .mini-form input{background:var(--painel);border:1px solid var(--linha);border-radius:9px;color:var(--texto);padding:9px 11px;width:100%;font-size:14px}
+  details{margin-top:14px;color:var(--suave);font-size:15px}
+  summary{cursor:pointer;color:var(--azul)}
+  ol.passos li{margin-bottom:10px;line-height:1.65;font-size:16.5px}
+  ul{line-height:1.7}
+  footer{color:var(--suave);font-size:14px;padding:0 32px 36px;max-width:1280px;margin:0 auto;font-style:italic}
   footer a{color:var(--azul)}
-  body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:16px}
-  body.claro{--fundo:#f4f6f8;--painel:#ffffff;--painel2:#eef3f8;--texto:#17202a;--suave:#52657a;--linha:#cfdae6}
-  .ferramentas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .ferramentas textarea,.ferramentas input,.ferramentas select{width:100%;background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:10px;margin:4px 0 10px}
-  .filtros{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .filtros label{font-size:13px;color:var(--suave)}
-  .filtros input,.filtros select{width:100%;background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:10px;margin-top:5px}
-  .mini-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-  .mini-form input{background:var(--painel);border:1px solid var(--linha);border-radius:8px;color:var(--texto);padding:8px;width:100%}
-  ol.passos li{margin-bottom:8px;line-height:1.55}
-  @media (max-width:900px){ .ferramentas,.filtros{grid-template-columns:1fr}
+  body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:17px} body.grande .cartao h2{font-size:34px}
+  body.claro{--fundo:#faf8f3;--painel:#ffffff;--painel2:#f3efe5;--texto:#1d2129;--suave:#5c6675;--linha:#ddd5c4;--azul:#1a5fb4}
+  body.claro .selo.prova{background:#fdf0cd}
+  body.claro .selo.naoabordar{background:#fde3e0}
+  @media (max-width:900px){
+    header{padding:24px 18px 14px} header h1{font-size:40px}
+    main{padding:4px 18px 44px}
+    .ferramentas,.filtros{grid-template-columns:1fr}
     form.garimpo{grid-template-columns:1fr 1fr}
-    .visual{grid-template-columns:1fr}
-    .mapa iframe{height:320px}
+    .visual{grid-template-columns:1fr;gap:24px}
+    .mapa iframe{height:330px}
     .blocos{grid-template-columns:1fr}
-    main{padding:12px 12px 32px}
-    header{padding:14px 12px}
+    .abas{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .abas button{white-space:nowrap;padding:10px 12px}
+    .cartao h2{font-size:25px}
+    footer{padding:0 18px 30px}
   }
+  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -117,7 +140,7 @@
     <button type="button" data-ir="ferramentas">Ferramentas</button>
   </nav>
   <section class="cartao" data-aba="garimpo">
-    <h2>Novo garimpo</h2>
+    <h2>Monte o garimpo do bairro</h2>
     <p class="sub">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para enfileirar vários bairros da mesma cidade, separe por vírgula.</p>
     <form class="garimpo" id="formulario" novalidate>
       <label>1. Estado (obrigatório)<input id="estado" placeholder="exemplo: MG"></label>
@@ -149,7 +172,7 @@
   </section>
 
   <section class="cartao" data-aba="mapa" hidden>
-    <h2>Buscar e filtrar</h2>
+    <h2>Refine a lista</h2>
     <p class="sub">Filtros combinados, tudo junto: busca por nome ou telefone, etapa, site, avaliação, nota, etiqueta e responsável.</p>
     <div class="filtros">
       <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
@@ -163,18 +186,18 @@
   </section>
 
   <section class="cartao" data-aba="agenda" hidden>
-    <h2>Agenda de retorno</h2>
+    <h2>Quem retornar, e quando</h2>
     <p class="sub" id="agendaAviso"></p>
     <div id="agenda"></div>
   </section>
 
   <section class="cartao" data-aba="relatorio" hidden>
-    <h2>Relatório simples</h2>
+    <h2>O que o garimpo rendeu</h2>
     <div id="relatorio"></div>
   </section>
 
   <section class="cartao" data-aba="ferramentas" hidden>
-    <h2>Ferramentas do usuário</h2>
+    <h2>Seus dados, nas suas mãos</h2>
     <p class="sub">Tudo guardado só no navegador desta pessoa. Nenhum disparo automático, mensagem só depois de revisão manual.</p>
     <p>
       <button class="botao" id="copia" type="button">Baixar cópia de segurança</button>

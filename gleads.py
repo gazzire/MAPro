@@ -1451,6 +1451,25 @@ body.claro header.topo,body.claro form.garimpo,body.claro .coluna,body.claro .em
 body.claro .cartao{background:#f8fafc;border-color:#d5dde6}
 body.claro .cartao p,body.claro .painel li,body.claro .painel p{color:#33404e}
 body.claro input,body.claro select,body.claro textarea{background:#fff;color:#17202a;border-color:#b9c6d4}
+
+/* desenho editorial limpo */
+body{font-family:Georgia,"Times New Roman",serif;line-height:1.55}
+button,input,select,textarea{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:focus-visible{outline:3px solid #f5c518;outline-offset:2px}
+header.topo{padding:30px 32px 18px}
+header.topo h1{font-size:46px;font-weight:400;letter-spacing:-1px}
+.painel{margin:22px 32px;padding:6px 0 10px;background:none;border:none;border-top:1px solid #26303b;border-radius:0}
+.painel h2{font-size:26px;font-weight:400}
+form.garimpo{padding:18px 32px;gap:16px}
+form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-radius:12px}
+.visual{padding:10px 32px;gap:36px}
+.empresa{border:none;border-top:1px solid #26303b;border-radius:0;padding:20px 2px;background:none}
+.empresa.destacada{box-shadow:none;border-top-color:#f5c518}
+.bloco{border-top:none;padding:8px 0}
+.funil{padding:16px 32px 26px}
+.coluna{border-radius:16px;padding:16px}
+.cartao{border-radius:12px;padding:14px}
+@media(max-width:900px){header.topo,form.garimpo,.visual,.funil{padding-left:18px;padding-right:18px}.painel{margin-left:18px;margin-right:18px}}
 </style></head><body>
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
 <p><button type="button" onclick="alternarTema()">Modo claro ou escuro</button>
