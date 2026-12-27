@@ -1101,6 +1101,19 @@ def main():
     _con_esc.close()
 
 
+    # CRM como peca isolada, entrada e saida claras, dados cruzando
+    import mapro_crm
+    conferir("CRM isolado: etapas, selecao manual limpa e sinais da frente",
+             mapro_crm.ETAPAS == gleads.ETAPAS
+             and mapro_crm.ids_selecionados(["3", 3, "x", 5, None]) == [3, 5]
+             and mapro_crm.sinais_da_frente(
+                 {"instagram": "@prova", "tem_site": 0, "nota": 80}, True)
+                 == {"instagram": True, "whatsapp": True, "site": False, "nota": 80}
+             and not mapro_crm.pode_abordar({"nao_abordar": 1})
+             and not mapro_crm.pode_abordar({"receita_situacao": "BAIXADA"})
+             and mapro_crm.pode_abordar({"receita_situacao": "ATIVA", "etapa": "Novo"}))
+
+
     con.close()
 
     print()
