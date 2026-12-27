@@ -846,7 +846,7 @@ def main():
     tela_local_cascata = gleads.pagina(con)
     conferir("cascata na pagina e no local: estado, cidade, bairro e CEP",
              all(x in pagina_cascata and x in tela_local_cascata for x in (
-                 "listaCidades", "listaBairros", "cepLugar", "iniciarCascataLugares",
+                 "listaCidades", "listaBairros", "iniciarCascataLugares",
                  "1 Estado", "2 Cidade", "3 Bairro",
                  "MG | Minas Gerais", "Fontes: IBGE")))
     conferir("trocar estado limpa cidade e bairro, trocar cidade limpa bairro",
@@ -896,10 +896,10 @@ def main():
              any("bairro diferente: Receita Funcionários, CEP Boa Viagem" in s
                  for s in gleads.divergencias_fontes(linha_cep)),
              gleads.divergencias_fontes(linha_cep))
-    conferir("CEP digitado preenche estado, cidade e bairro na cascata",
-             "preencherPorCep" in pagina_cascata
-             and "Estado, cidade e bairro preenchidos pelo CEP" in pagina_cascata
-             and "CEP não achado. Lugar não conferido" in pagina_cascata
+    conferir("CEP e bastidor: sem campo na frente, conferencia interna no Ver tudo",
+             "cepLugar" not in pagina_cascata
+             and "cepLugar" not in tela_local_cascata
+             and "preencherPorCep" not in pagina_cascata
              and "conferirCepEmpresa" in pagina_cascata
              and "Bairro pelo CEP" in pagina_cascata
              and "lugar não conferido pelo CEP" in pagina_cascata)
@@ -978,7 +978,7 @@ def main():
              and "<title>MAPro - Web Scraping</title>" in tela_limpa
              and (Path(__file__).parent / "README.md").read_text(encoding="utf-8").startswith("# MAPro - Web Scraping"))
     conferir("tela limpa sem texto demais nas duas telas",
-             all(x in pagina_limpa for x in ("<h2>Garimpo</h2>", ">CEP<", "1 Estado",
+             all(x in pagina_limpa for x in ("<h2>Garimpo</h2>", "1 Estado",
                  "Seus dados ficam só neste navegador.", "Fontes: IBGE"))
              and "(obrigatório)" not in pagina_limpa
              and "Primeiro uso em um minuto" not in pagina_limpa
