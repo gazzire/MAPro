@@ -954,6 +954,13 @@ SETORES_OFICIAIS = {
         "nicho": "escola",
         "grupos": ["Pública municipal", "Pública estadual", "Pública federal", "Particular"],
     },
+    "dentistas": {
+        "rotulo": "Dentistas e clínicas odontológicas",
+        "fonte": "CRO-MG e EPAO, registro de clínicas, mais CNES odontologia, dado de terceiros separado do Google",
+        "pagina": "https://cro.mg/consultainscricao",
+        "nicho": "dentista",
+        "grupos": ["EPAO CRO-MG", "CNES odontologia"],
+    },
     "hospitais": {
         "rotulo": "Hospitais",
         "fonte": "CNES, Ministério da Saúde, dados abertos de hospitais e leitos",
@@ -961,6 +968,20 @@ SETORES_OFICIAIS = {
         "nicho": "hospital",
         "grupos": ["Público", "Filantrópico", "Particular"],
     },
+}
+
+# Conselho por nicho: so entra com fonte oficial gratuita. Dentista ativo
+# com CRO-MG, EPAO e CNES. Os demais ficam no desenho ate a fonte abrir.
+CONSELHOS_POR_NICHO = {
+    "dentista": {"conselho": "CRO", "registro_clinica": "EPAO",
+                 "base_saude": "CNES", "ativo": True},
+    "clínica odontológica": {"conselho": "CRO", "registro_clinica": "EPAO",
+                             "base_saude": "CNES", "ativo": True},
+    "médico": {"conselho": "CRM", "base_saude": "CNES", "ativo": False},
+    "advocacia": {"conselho": "OAB", "ativo": False},
+    "contabilidade": {"conselho": "CRC", "ativo": False},
+    "arquitetura": {"conselho": "CAU", "ativo": False},
+    "engenharia": {"conselho": "CREA", "ativo": False},
 }
 
 
@@ -1065,6 +1086,38 @@ def normalizar_item_oficial(setor, linha):
                 "categoria_administrativa", "rede")),
             "detalhe": "Etapas: " + (", ".join(etapas) if etapas else "não informada na base"),
             "situacao": "ativa" if ativa else "paralisada",
+        }
+    if setor == "dentistas":
+        epao = _campo(linha, "epao", "numero_epao", "registro_epao", "inscricao_epao")
+        cro = _campo(linha, "cro", "numero_cro", "inscricao", "registro_cro")
+        cnes = _campo(linha, "CNES", "codigo_cnes")
+        situacao = _campo(linha, "situacao", "situacao_inscricao", "status")
+        motivo = _campo(linha, "MOTIVO_DESABILITACAO", "motivo_desabilitacao")
+        sit = sem_acento(situacao)
+        ativa = not motivo and (not sit or sit.startswith("ativ")
+                                or sit.startswith("regular"))
+        endereco = ", ".join(x for x in [_campo(linha, "NO_LOGRADOURO", "endereco", "logradouro"),
+                                         _campo(linha, "NU_ENDERECO", "numero")] if x)
+        return {
+            "codigo_fonte": epao or cnes or cro or _campo(linha, "codigo"),
+            "nome": _campo(linha, "NOME_ESTABELECIMENTO", "nome", "nome_fantasia",
+                           "razao_social", "profissional").title(),
+            "cnpj": so_digitos(_campo(linha, "cnpj", "NU_CNPJ")),
+            "telefone": _campo(linha, "NU_TELEFONE", "telefone"),
+            "email": _campo(linha, "NO_EMAIL", "email", "e-mail"),
+            "endereco": endereco.title(),
+            "estado": _campo(linha, "UF", "estado", "SG_UF").upper() or "MG",
+            "cidade": _campo(linha, "MUNICIPIO", "cidade", "NO_MUNICIPIO").title(),
+            "bairro": _campo(linha, "NO_BAIRRO", "bairro").title(),
+            "grupo": "EPAO CRO-MG" if (epao or cro) else "CNES odontologia",
+            "detalhe": " | ".join(x for x in [
+                ("EPAO: " + epao) if epao else "",
+                ("CRO: " + cro) if cro else "",
+                ("CNES: " + cnes) if cnes else "",
+                ("Responsável técnico: " + _campo(linha, "responsavel_tecnico", "rt").title())
+                if _campo(linha, "responsavel_tecnico", "rt") else "",
+                "dado de terceiros, separado do Google"] if x),
+            "situacao": "ativa" if ativa else "inativa",
         }
     leitos = _numero(_campo(linha, "LEITOS_EXISTENTES", "leitos", "leitos_existentes"))
     uti = _numero(_campo(linha, "UTI_TOTAL_EXIST", "uti", "leitos_uti"))
@@ -1232,6 +1285,30 @@ def baixar_base_oficial(con, setor, estado, cidade, baixar=None, ano=None):
                 ultimo_erro = erro
         raise ValueError("A fonte do CNES não respondeu agora: " + str(ultimo_erro) +
                          ". Tente de novo ou importe o arquivo baixado do portal.")
+    if setor == "dentistas":
+        ano = ano or date.today().year
+        ultimo_erro = None
+        for tentativa in (ano, ano - 1):
+            url = ("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/"
+                   "CNES_Estabelecimento/json/cnes_estabelecimentos_cadastrados_" +
+                   str(tentativa) + "_json.zip")
+            try:
+                dados = _baixar_url(url, baixar)
+                arquivo = zipfile.ZipFile(io.BytesIO(dados))
+                nomes = [n for n in arquivo.namelist() if n.lower().endswith(".json")]
+                if not nomes:
+                    raise ValueError("arquivo do CNES sem dados dentro")
+                linhas = json.loads(arquivo.read(nomes[0]).decode("utf-8"))
+                if isinstance(linhas, dict):
+                    linhas = linhas.get("data") or list(linhas.values())
+                odonto = [l for l in linhas if any(
+                    t in sem_acento(str(l)) for t in ("odonto", "dentist"))]
+                return importar_base_oficial(con, setor, odonto, estado, cidade,
+                                             fonte_data="CNES " + str(tentativa))
+            except Exception as erro:
+                ultimo_erro = erro
+        raise ValueError("A fonte do CNES não respondeu agora: " + str(ultimo_erro) +
+                         ". Importe o arquivo do CRO-MG, EPAO ou CNES aqui.")
     if setor == "escolas":
         ano = ano or (date.today().year - 1)
         ultimo_erro = None
@@ -1323,7 +1400,8 @@ def entrar_base_no_crm(con, item_id, oferta=""):
     }
     nicho_especifico = {"postos": "posto bandeira branca" if item["grupo"] == "Bandeira branca" else "posto de gasolina",
                         "escolas": "escola particular" if item["grupo"] == "Particular" else "escola",
-                        "hospitais": "hospital filantrópico" if item["grupo"] == "Filantrópico" else "hospital"}[item["setor"]]
+                        "hospitais": "hospital filantrópico" if item["grupo"] == "Filantrópico" else "hospital",
+                        "dentistas": "dentista"}[item["setor"]]
     empresa_id, criado = entrar_no_funil(
         con, empresa, item["estado"], item["cidade"], item["bairro"] or "sem bairro na base",
         nicho_especifico, oferta or "presença no Google, site e marketing")

@@ -1552,7 +1552,7 @@ document.getElementById("limparTudo").addEventListener("click", function(){
     localStorage.removeItem("mapro-rascunho");
     localStorage.removeItem("mapro-selecionadas");
     localStorage.removeItem("mapro-selecionadas-bases");
-    BASES = {postos:[],escolas:[],hospitais:[]}; desenharBases();
+    BASES = {postos:[],escolas:[],hospitais:[],dentistas:[]}; desenharBases();
   }catch(err){}
   definirMapa("about:blank");
   document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Web Scraping.";
@@ -1571,14 +1571,18 @@ var SETORES = {
     fonte:"Inep, Censo Escolar da Educação Básica e Catálogo de Escolas",
     pagina:"https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas",
     grupos:["Pública municipal","Pública estadual","Pública federal","Particular"]},
+  dentistas:{rotulo:"Dentistas e clínicas odontológicas",nicho:"dentista",
+    fonte:"CRO-MG e EPAO, registro de clínicas, mais CNES odontologia, dado de terceiros separado do Google",
+    pagina:"https://cro.mg/consultainscricao",
+    grupos:["EPAO CRO-MG","CNES odontologia"]},
   hospitais:{rotulo:"Hospitais",nicho:"hospital",
     fonte:"CNES, Ministério da Saúde, dados abertos de hospitais e leitos",
     pagina:"https://dadosabertos.saude.gov.br/dataset?tags=CNES",
     grupos:["Público","Filantrópico","Particular"]}
 };
-var BASES = {postos:[],escolas:[],hospitais:[]};
+var BASES = {postos:[],escolas:[],hospitais:[],dentistas:[]};
 try{ var basesGuardadas = JSON.parse(localStorage.getItem("mapro-bases-oficiais")||"null");
-  if(basesGuardadas) BASES = basesGuardadas; }catch(err){}
+  if(basesGuardadas){ BASES = basesGuardadas; if(!BASES.dentistas) BASES.dentistas=[]; } }catch(err){}
 function salvarBases(){ try{ localStorage.setItem("mapro-bases-oficiais", JSON.stringify(BASES)); }catch(err){} }
 function classificarBandeira(v){ var t=normalizar(v);
   if(!t || t.indexOf("branca")>-1) return "Bandeira branca";
@@ -1647,6 +1651,22 @@ function normalizarItemOficial(setor, o){
       detalhe:"Etapas: "+(etapas.join(", ")||"não informada na base"),
       situacao:(!sit||sit==="1"||normalizar(sit).indexOf("ativ")>-1)?"ativa":"paralisada",
       fonte:SETORES.escolas.fonte,fonteData:""}; }
+  if(setor==="dentistas"){ var epao=campoOficial(o,["epao","numero_epao","registro_epao"]);
+    var cro=campoOficial(o,["cro","numero_cro","inscricao"]); var cnes=campoOficial(o,["CNES","codigo_cnes"]);
+    var sitD=campoOficial(o,["situacao","situacao_inscricao","status"]);
+    var motD=campoOficial(o,["MOTIVO_DESABILITACAO","motivo_desabilitacao"]);
+    return {codigo:epao||cnes||cro||campoOficial(o,["codigo"]),
+      nome:campoOficial(o,["NOME_ESTABELECIMENTO","nome","nome_fantasia","razao_social"]),
+      cnpj:soDigitos(campoOficial(o,["cnpj","NU_CNPJ"])),
+      telefone:campoOficial(o,["NU_TELEFONE","telefone"]),email:campoOficial(o,["NO_EMAIL","email"]),
+      endereco:[campoOficial(o,["NO_LOGRADOURO","endereco"]),campoOficial(o,["NU_ENDERECO","numero"])].filter(Boolean).join(", "),
+      estado:(campoOficial(o,["UF","estado","SG_UF"])||"MG").toUpperCase(),
+      cidade:campoOficial(o,["MUNICIPIO","cidade","NO_MUNICIPIO"]),bairro:campoOficial(o,["NO_BAIRRO","bairro"]),
+      grupo:(epao||cro)?"EPAO CRO-MG":"CNES odontologia",
+      detalhe:[epao?"EPAO: "+epao:"",cro?"CRO: "+cro:"",cnes?"CNES: "+cnes:"",
+        "dado de terceiros, separado do Google"].filter(Boolean).join(" | "),
+      situacao:(!motD&&(!sitD||normalizar(sitD).indexOf("ativ")===0||normalizar(sitD).indexOf("regular")===0))?"ativa":"inativa",
+      fonte:SETORES.dentistas.fonte,fonteData:""}; }
   var motivo=campoOficial(o,["MOTIVO_DESABILITACAO","motivo_desabilitacao"]);
   return {codigo:campoOficial(o,["CNES","codigo_cnes","codigo"]),
     nome:campoOficial(o,["NOME_ESTABELECIMENTO","nome"]),
