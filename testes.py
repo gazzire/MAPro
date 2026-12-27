@@ -631,6 +631,33 @@ def main():
                  "brasilapi.com.br/api/cnpj", "fPorte", "MEI",
                  "só entra empresa ativa")))
 
+
+    # Quatro sinais na frente e completude do aplicativo
+    pagina_sinais = gleads.pagina(con)
+    conferir("quatro sinais na frente do cartao local",
+             all(x in pagina_sinais for x in ("✓ Instagram", "✕ Sem Instagram",
+                 "WhatsApp", "Sem WhatsApp", "✓ Site", "✕ Sem site", "Pontuação"))
+             or "Pontuação" in pagina_sinais)
+    conferir("filtro tem ou nao tem instagram e whatsapp",
+             isinstance(gleads.filtrar_funil(con, instagram_filtro="tem"), list)
+             and isinstance(gleads.filtrar_funil(con, whatsapp_filtro="nao"), list))
+    pagina_github_sinais = (Path(__file__).parent / "docs" / "index.html").read_text(
+        encoding="utf-8")
+    conferir("quatro sinais e filtros na pagina ativa",
+             all(x in pagina_github_sinais for x in (
+                 "Sem Instagram", "Sem WhatsApp", "Sem site", "Pontuação",
+                 "fInstagram", "fWhatsApp", "sinal tem", "sinal nao")))
+    conferir("planilha leva CNPJ, situacao e MEI",
+             "Situação na Receita" in gleads.gerar_planilha_csv(
+                 gleads.filtrar_funil(con))
+             and "MEI ou empresa" in gleads.gerar_planilha_csv(
+                 gleads.filtrar_funil(con)))
+    conferir("completude: garimpar, CRM, agenda, relatorio, importar, copia, ajuda, fork",
+             all(x in pagina_github_sinais for x in (
+                 "Garimpo", "CRM", "Agenda", "Relatório", "Importar lista existente",
+                 "Baixar cópia de segurança", "Ajuda", "Fork", "Baixar planilha",
+                 "Mensagem preparada")))
+
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)

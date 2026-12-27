@@ -70,6 +70,7 @@
   .linha-local{color:var(--suave);font-size:15px;margin:2px 0 14px}
   .aberto{color:var(--verde);font-weight:700}
   .fechado{color:var(--vermelho);font-weight:700}
+  .sinais{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font-size:14px;font-weight:600}.sinal.tem{color:var(--verde)}.sinal.nao{color:var(--vermelho);text-decoration:line-through;text-decoration-thickness:1px}.sinal.pontos{color:var(--destaque);text-decoration:none}.sinal.pontos small{color:var(--suave);font-weight:400;font-style:italic}
   .pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
   .pilula{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--linha-forte);border-radius:999px;padding:8px 16px;font-size:14.5px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif;background:var(--painel);font-weight:600}
   .pilula:hover{border-color:var(--azul);background:var(--painel2)}
@@ -206,6 +207,8 @@
     <div class="filtros">
       <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
       <label>Etapa<select id="fEtapa"><option value="">Todas</option></select></label>
+      <label>Instagram<select id="fInstagram"><option value="">Todos</option><option value="tem">Tem</option><option value="nao">Não tem</option></select></label>
+      <label>WhatsApp<select id="fWhatsApp"><option value="">Todos</option><option value="tem">Tem</option><option value="nao">Não tem</option></select></label>
       <label>Porte<select id="fPorte"><option value="">Todos</option><option value="mei">MEI</option><option value="empresa">Empresa</option><option value="nao_conferido">Ainda não conferido</option></select></label>
       <label>Site<select id="fSite"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede">Só rede social</option><option value="tem_site">Tem site</option></select></label>
       <label>Avaliação até<input id="fAvaliacao" placeholder="4,0"></label>
@@ -538,10 +541,19 @@ function pilulas(e){
     botoes.push('<a class="pilula" href="https://wa.me/55'+soDigitos(e.telefone)+'" target="_blank" rel="noopener">WhatsApp</a>');
   return '<div class="pilulas">' + botoes.join("") + "</div>";
 }
+function sinal(tem, rotuloTem, rotuloNao){
+  return tem ? '<span class="sinal tem">✓ '+rotuloTem+'</span>'
+             : '<span class="sinal nao">✕ '+rotuloNao+'</span>';
+}
 function notaDiscreta(e){
   var n = nota(e);
   var motivo = n.motivos.length ? n.motivos[0] : "";
-  return '<p class="nota-discreta">Oportunidade <b>' + n.valor + "</b>" + (motivo ? " · " + esc(motivo) : "") + "</p>";
+  return '<div class="sinais">'
+    + sinal(!!e.instagram, "Instagram", "Sem Instagram")
+    + sinal(ehCelular(e.telefone), "WhatsApp", "Sem WhatsApp")
+    + sinal(siteDeVerdade(e.site), "Site", "Sem site")
+    + '<span class="sinal pontos">Pontuação ' + n.valor
+    + (motivo ? ' <small>' + esc(motivo) + '</small>' : '') + '</span></div>';
 }
 function verTudo(e){
   var hist = (e.historico && e.historico.length)
@@ -588,6 +600,12 @@ function passaFiltro(e){
   var etapa = document.getElementById("fEtapa").value;
   var site = document.getElementById("fSite").value;
   var avaliacao = parseFloat(document.getElementById("fAvaliacao").value.replace(",","."));
+  var fInstagram = document.getElementById("fInstagram").value;
+  if(fInstagram==="tem" && !e.instagram) return false;
+  if(fInstagram==="nao" && e.instagram) return false;
+  var fWhatsApp = document.getElementById("fWhatsApp").value;
+  if(fWhatsApp==="tem" && !ehCelular(e.telefone)) return false;
+  if(fWhatsApp==="nao" && ehCelular(e.telefone)) return false;
   var porte = document.getElementById("fPorte").value;
   if(porte==="mei" && !(e.receita && e.receita.mei)) return false;
   if(porte==="empresa" && !(e.receita && !e.receita.mei)) return false;
@@ -862,10 +880,10 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
 });
 
 document.getElementById("baixar").addEventListener("click", function(){
-  var cabecalho = ["nome","telefone","whatsapp","site","tem_site","instagram","facebook","email","avaliacao","qtd_avaliacoes","nota_oportunidade","motivos","estado","cidade","bairro","nicho","etapa_funil","nao_abordar"];
-  var linhas = EMPRESAS.map(function(e){
+  var cabecalho = ["nome","telefone","whatsapp","site","tem_site","instagram","facebook","email","avaliacao","qtd_avaliacoes","nota_oportunidade","motivos","estado","cidade","bairro","nicho","etapa_funil","nao_abordar","cnpj","situacao_receita","mei_ou_empresa"];
+  var linhas = EMPRESAS.filter(function(e){ return ativaNoFunil(e); }).map(function(e){
     var n = nota(e);
-    var valores = [e.nome,e.telefone,ehCelular(e.telefone)?"sim":"não",e.site,siteDeVerdade(e.site)?"sim":"não",e.instagram,e.facebook,e.email,e.avaliacao,e.qtd,n.valor,n.motivos.join("; "),e.estado,e.cidade,e.bairro,e.nicho,etapaDe(e),e.naoAbordar?"sim":"não"];
+    var valores = [e.nome,e.telefone,ehCelular(e.telefone)?"sim":"não",e.site,siteDeVerdade(e.site)?"sim":"não",e.instagram,e.facebook,e.email,e.avaliacao,e.qtd,n.valor,n.motivos.join("; "),e.estado,e.cidade,e.bairro,e.nicho,etapaDe(e),e.naoAbordar?"sim":"não",e.cnpj||"",e.receita?e.receita.situacao:"não conferida",e.receita?(e.receita.mei?"MEI":"Empresa"):"ainda não conferido"];
     return valores.map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }).join(";");
   });
   var conteudo = "\ufeff" + cabecalho.join(";") + "\n" + linhas.join("\n");
@@ -879,7 +897,7 @@ document.getElementById("baixar").addEventListener("click", function(){
 
 var fEtapa = document.getElementById("fEtapa");
 ETAPAS.forEach(function(etapa){ var op=document.createElement("option"); op.textContent=etapa; fEtapa.appendChild(op); });
-["fBusca","fEtapa","fSite","fPorte","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
+["fBusca","fEtapa","fSite","fInstagram","fWhatsApp","fPorte","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
   document.getElementById(id).addEventListener("input", desenharEmpresas);
   document.getElementById(id).addEventListener("change", desenharEmpresas);
 });

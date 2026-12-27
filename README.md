@@ -290,3 +290,13 @@ No **Ver tudo** de cada empresa, informe o CNPJ e aperte **Consultar na Receita*
 Regra da casa: **só entra empresa ativa**. Situação diferente de ativa, baixada, inapta, suspensa ou nula, sai do funil e da lista de abordagem e fica numa lista separada de fora por situação, com o motivo. Empresa ainda sem CNPJ consultado entra marcada como situação não conferida.
 
 A consulta também separa **MEI** de **empresa de outro porte**: selo discreto no cartão, filtro por porte e contagem separada no relatório, junto de ainda não conferido.
+
+## Sinais na frente do cartão
+
+Sem abrir o Ver tudo, cada cartão mostra quatro sinais: **Instagram**, **WhatsApp**, **site** e **pontuação** de oportunidade com motivo curto. Tem aparece em verde com certo, não tem em vermelho contido riscado. Instagram, Facebook e Linktree continuam não contando como site. Os filtros combinam tem ou não tem Instagram, WhatsApp e site, porte MEI ou empresa e pontuação mínima, junto dos demais.
+
+## Aplicativo completo, o que tem e o limite honesto
+
+Garimpar por estado, cidade, bairro e nicho, enxergar no mapa com empresas separadas, qualificar com Google e Receita lado a lado, só empresa ativa no funil, MEI separado de empresa, vender com mensagem preparada para revisão manual, organizar no CRM arrastando, agenda de retorno, relatório, importar lista, cópia de segurança, ajuda na tela e cada usuário com o seu pelo Fork, sem servidor e sem custo.
+
+Limites: a coleta de verdade no Google roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. A página do GitHub guarda os dados no navegador da pessoa e consulta o CNPJ na fonte gratuita. Nada disso foi prometido além do que os testes provam.

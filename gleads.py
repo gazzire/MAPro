@@ -664,7 +664,8 @@ def lista_para_abordar(con):
 
 def filtrar_funil(con, estado="", cidade="", bairro="", nicho="", busca="",
                   etapa="", situacao_site_filtro="", avaliacao_max=None,
-                  nota_min=None, etiqueta="", responsavel="", porte_filtro=""):
+                  nota_min=None, etiqueta="", responsavel="", porte_filtro="",
+                  instagram_filtro="", whatsapp_filtro=""):
     """Filtros combinados: localização, nicho, busca, etapa, site, avaliação,
     nota, etiqueta e responsável. Tudo junto, do jeito que a pessoa montar."""
     sql = "SELECT * FROM empresas WHERE " + SQL_ATIVA
@@ -694,6 +695,14 @@ def filtrar_funil(con, estado="", cidade="", bairro="", nicho="", busca="",
     if nota_min not in (None, ""):
         sql += " AND nota >= ?"
         params.append(int(nota_min))
+    if instagram_filtro == "tem":
+        sql += " AND instagram IS NOT NULL AND instagram != ''"
+    elif instagram_filtro == "nao":
+        sql += " AND (instagram IS NULL OR instagram = '')"
+    if whatsapp_filtro in ("tem", "nao"):
+        ids = [l["id"] for l in con.execute("SELECT id, telefone FROM empresas")
+               if parece_celular(l["telefone"]) == (whatsapp_filtro == "tem")]
+        sql += " AND id IN (" + (",".join(str(i) for i in ids) or "0") + ")"
     if porte_filtro == "mei":
         sql += " AND receita_mei = 1"
     elif porte_filtro == "empresa":
@@ -1356,6 +1365,8 @@ CAMPOS_PLANILHA = [
     ("nicho", "Nicho"), ("etiquetas", "Etiquetas"), ("responsavel", "Responsável"),
     ("proxima_acao", "Próxima ação"), ("proxima_acao_data", "Data do retorno"),
     ("horario", "Horário de funcionamento"), ("anuncia_rotulo", "Anuncia no Google"),
+    ("cnpj", "CNPJ"), ("receita_situacao", "Situação na Receita"),
+    ("mei_rotulo", "MEI ou empresa"),
 ]
 
 
@@ -1369,6 +1380,10 @@ def gerar_planilha_csv(linhas):
         empresa["whatsapp"] = "sim" if parece_celular(empresa.get("telefone")) else "não"
         empresa["tem_site_rotulo"] = situacao_site(empresa)[1]
         empresa["anuncia_rotulo"] = "sim" if empresa.get("anuncia") else "sem sinal na ficha"
+        empresa["mei_rotulo"] = ("MEI" if empresa.get("receita_mei") == 1 else
+                                 "Empresa" if empresa.get("receita_mei") == 0
+                                 else "ainda não conferido")
+        empresa["receita_situacao"] = empresa.get("receita_situacao") or "não conferida"
         escritor.writerow([
             str(empresa.get(campo)).replace(".", ",")
             if campo == "avaliacao" and empresa.get(campo) is not None
@@ -1530,8 +1545,17 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             pilulas.append('<a class="pilula" href="' + whatsapp +
                            '" target="_blank" rel="noopener">WhatsApp</a>')
         motivo_curto = (e["motivos"] or "").split(", ")[0]
-        nota_discreta = ('<p class="nota-discreta">Oportunidade <b>' + str(e["nota"]) +
-                         "</b>" + (" · " + esc(motivo_curto) if motivo_curto else "") + "</p>")
+        def sinal(tem, rotulo_tem, rotulo_nao):
+            return ('<span class="sinal tem">✓ ' + rotulo_tem + "</span>" if tem
+                    else '<span class="sinal nao">✕ ' + rotulo_nao + "</span>")
+        sinais_html = ('<div class="sinais">'
+                       + sinal(bool(e["instagram"]), "Instagram", "Sem Instagram")
+                       + sinal(bool(whatsapp), "WhatsApp", "Sem WhatsApp")
+                       + sinal(codigo_site == "tem", "Site", "Sem site")
+                       + '<span class="sinal pontos">Pontuação ' + str(e["nota"]) +
+                       (" <small>" + esc(motivo_curto) + "</small>" if motivo_curto else "") +
+                       "</span></div>")
+        nota_discreta = sinais_html
         receita = {}
         if empresa.get("receita_dados"):
             try:
@@ -1822,7 +1846,7 @@ button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:point
 .linha-meta .estrela{color:var(--destaque)}
 .linha-local{color:var(--suave);font-size:14px;margin:2px 0 12px}
 .aberto{color:var(--verde);font-weight:700}.fechado{color:var(--vermelho);font-weight:700}
-.pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.sinais{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font-size:14px;font-weight:600}.sinal.tem{color:var(--verde)}.sinal.nao{color:var(--vermelho);text-decoration:line-through;text-decoration-thickness:1px}.sinal.pontos{color:var(--destaque);text-decoration:none}.sinal.pontos small{color:var(--suave);font-weight:400;font-style:italic}.pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .pilula{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--linha-forte);background:var(--painel);font-weight:600;border-radius:999px;padding:7px 15px;font-size:14px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif}
 .pilula:hover{border-color:var(--azul)}
 .pilula.semsite{color:var(--vermelho);font-weight:700}
@@ -1910,6 +1934,8 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <label>Filtrar nicho<input name="nicho" value=\"""" + nicho + """\"></label>
 <label>Buscar nome ou telefone<input name="busca"></label>
 <label>Etapa<select name="etapa"><option value="">Todas</option><option>Novo</option><option>Qualificado</option><option>Abordado</option><option>Respondeu</option><option>Reunião</option><option>Cliente</option><option>Descartado</option></select></label>
+<label>Instagram<select name="instagram"><option value="">Todos</option><option value="tem">Tem</option><option value="nao">Não tem</option></select></label>
+<label>WhatsApp<select name="whatsapp"><option value="">Todos</option><option value="tem">Tem</option><option value="nao">Não tem</option></select></label>
 <label>Porte<select name="porte"><option value="">Todos</option><option value="mei">MEI</option><option value="empresa">Empresa</option><option value="nao_conferido">Ainda não conferido</option></select></label>
 <label>Site<select name="situacao"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede_social">Só rede social</option><option value="tem_site">Tem site</option></select></label>
 <label>Avaliação até<input name="avaliacao_max" placeholder="4,0"></label>
@@ -2087,7 +2113,9 @@ class Manipulador(BaseHTTPRequestHandler):
                    "nota_min": q.get("nota_min", [""])[0],
                    "etiqueta": q.get("etiqueta", [""])[0],
                    "responsavel": q.get("responsavel", [""])[0],
-                   "porte_filtro": q.get("porte", [""])[0]}
+                   "porte_filtro": q.get("porte", [""])[0],
+                   "instagram_filtro": q.get("instagram", [""])[0],
+                   "whatsapp_filtro": q.get("whatsapp", [""])[0]}
         html = pagina(con, q.get("estado", [""])[0], q.get("cidade", [""])[0],
                       q.get("bairro", [""])[0], nicho=q.get("nicho", [""])[0],
                       filtros=filtros)
