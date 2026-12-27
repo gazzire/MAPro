@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mapro"
 version = "1.2.0"
-description = "MAPro: garimpo por estado, cidade, bairro e nicho com CRM próprio, Google e Receita lado a lado e bases oficiais separadas de postos, escolas e hospitais"
+description = "MAPro: Web Scraping por estado, cidade, bairro e nicho com CRM próprio, Google e Receita lado a lado e bases oficiais separadas de postos, escolas e hospitais"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -28,4 +28,4 @@ Homepage = "https://gazzire.github.io/MAPro/"
 Repository = "https://github.com/gazzire/MAPro"
 
 [tool.setuptools]
-py-modules = ["gleads"]
+py-modules = ["gleads", "mapro_regras", "mapro_fontes"]
