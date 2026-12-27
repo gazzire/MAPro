@@ -56,7 +56,17 @@
   .mini select{width:100%;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:8px;padding:7px;font-size:13px}
   footer{color:var(--suave);font-size:13px;padding:0 20px 30px;max-width:1400px;margin:0 auto}
   footer a{color:var(--azul)}
-  @media (max-width:900px){
+  body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:16px}
+  body.claro{--fundo:#f4f6f8;--painel:#ffffff;--painel2:#eef3f8;--texto:#17202a;--suave:#52657a;--linha:#cfdae6}
+  .ferramentas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .ferramentas textarea,.ferramentas input,.ferramentas select{width:100%;background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:10px;margin:4px 0 10px}
+  .filtros{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .filtros label{font-size:13px;color:var(--suave)}
+  .filtros input,.filtros select{width:100%;background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:10px;margin-top:5px}
+  .mini-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .mini-form input{background:var(--painel);border:1px solid var(--linha);border-radius:8px;color:var(--texto);padding:8px;width:100%}
+  ol.passos li{margin-bottom:8px;line-height:1.55}
+  @media (max-width:900px){ .ferramentas,.filtros{grid-template-columns:1fr}
     form.garimpo{grid-template-columns:1fr 1fr}
     .visual{grid-template-columns:1fr}
     .mapa iframe{height:320px}
@@ -72,7 +82,12 @@
     <h1>MA<span>Pro</span></h1>
     <p>Garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio.</p>
   </div>
-  <button class="botao" id="baixar" type="button">Baixar planilha</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Abrir no GitHub</a>
+    <button class="botao" id="tema" type="button">Modo claro ou escuro</button>
+    <button class="botao" id="letras" type="button">Letras grandes</button>
+    <button class="botao" id="baixar" type="button">Baixar planilha</button>
+  </div>
 </header>
 <main>
   <div class="aviso">Esta é a interface do MAPro ativa no GitHub, com empresas de prova claramente marcadas. A coleta de verdade roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. Aqui nada é raspado e nenhuma mensagem é enviada.</div>
@@ -108,6 +123,87 @@
   </section>
 
   <section class="cartao">
+    <h2>Buscar e filtrar</h2>
+    <p class="sub">Filtros combinados, tudo junto: busca por nome ou telefone, etapa, site, avaliação, nota, etiqueta e responsável.</p>
+    <div class="filtros">
+      <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
+      <label>Etapa<select id="fEtapa"><option value="">Todas</option></select></label>
+      <label>Site<select id="fSite"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede">Só rede social</option><option value="tem_site">Tem site</option></select></label>
+      <label>Avaliação até<input id="fAvaliacao" placeholder="4,0"></label>
+      <label>Nota mínima<input id="fNota" placeholder="50"></label>
+      <label>Etiqueta<input id="fEtiqueta"></label>
+      <label>Responsável<input id="fResponsavel"></label>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>Agenda de retorno</h2>
+    <p class="sub" id="agendaAviso"></p>
+    <div id="agenda"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Relatório simples</h2>
+    <div id="relatorio"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Ferramentas do usuário</h2>
+    <p class="sub">Tudo guardado só no navegador desta pessoa. Nenhum disparo automático, mensagem só depois de revisão manual.</p>
+    <p>
+      <button class="botao" id="copia" type="button">Baixar cópia de segurança</button>
+      <button class="botao" id="atualizacao" type="button">Conferir atualização</button>
+      <span id="atualizacaoRecado"></span>
+    </p>
+    <div class="ferramentas">
+      <div>
+        <h3>Importar lista existente</h3>
+        <p class="sub">Cole o conteúdo do arquivo de planilha texto com cabeçalho. Repetido pelo telefone não duplica.</p>
+        <textarea id="importarTexto" rows="5" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea>
+        <button class="botao" id="importar" type="button">Importar sem duplicar</button>
+        <span id="importarRecado"></span>
+      </div>
+      <div>
+        <h3>Restaurar cópia de segurança</h3>
+        <p class="sub">Cole o conteúdo da cópia baixada. Restaurar troca os dados atuais pelos da cópia.</p>
+        <textarea id="restaurarTexto" rows="5"></textarea>
+        <button class="botao" id="restaurar" type="button">Restaurar cópia</button>
+        <span id="restaurarRecado"></span>
+      </div>
+      <div>
+        <h3>Modelo de mensagem por nicho</h3>
+        <p class="sub">Editável. Use {nome}, {nicho}, {oferta}, {bairro} e {cidade}.</p>
+        <input id="modeloNicho" placeholder="Nicho, por exemplo padaria">
+        <textarea id="modeloTexto" rows="4" placeholder="Olá {nome}, de {bairro}, {cidade}..."></textarea>
+        <button class="botao" id="guardarModelo" type="button">Guardar modelo</button>
+        <span id="modeloRecado"></span>
+      </div>
+      <div>
+        <h3>Ajuda rápida</h3>
+        <ul>
+          <li>Estado, cidade, bairro e nicho são obrigatórios juntos.</li>
+          <li>Empresa encontrada nasce direto no funil, sem planilha no meio.</li>
+          <li>Mensagem preparada é rascunho para revisão manual.</li>
+          <li>Não abordar fica fora de qualquer abordagem.</li>
+          <li>Faça cópia de segurança e guarde o arquivo.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>Tenha o seu MAPro</h2>
+    <ol class="passos">
+      <li>Abra <a href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">github.com/gazzire/MAPro</a>.</li>
+      <li>Aperte <strong>Fork</strong> para copiar o MAPro para a sua própria conta do GitHub.</li>
+      <li>No seu repositório, em configurações, ligue o <strong>Pages</strong> no ramo <strong>main</strong>, pasta <strong>docs</strong>.</li>
+      <li>O seu endereço fica <strong>usuario.github.io/MAPro</strong>, com o seu nome de usuário no lugar de usuario.</li>
+    </ol>
+    <p>Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.</p>
+    <p><a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Quero o meu MAPro no GitHub</a></p>
+  </section>
+
+  <section class="cartao">
     <h2>Funil do CRM próprio</h2>
     <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Mudar a etapa no cartão move a empresa de coluna e fica guardado no navegador desta pessoa. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
     <div class="funil" id="funil"></div>
@@ -120,13 +216,19 @@
 <script>
 var ETAPAS = ["Novo","Qualificado","Abordado","Respondeu","Reunião","Cliente","Descartado"];
 var EMPRESAS = [
-  {id:"prova-003",nome:"Dentista Popular Savassi (prova)",telefone:"(31) 97654-3003",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Pernambuco, 45, Savassi",categoria:"Dentista",avaliacao:3.7,qtd:18,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false},
-  {id:"prova-004",nome:"Implantes Prime (prova)",telefone:"(31) 96543-4004",site:"https://linktr.ee/implantesprime",email:"",instagram:"@implantesprime",facebook:"",endereco:"Rua Sergipe, 300, Savassi",categoria:"Clínica odontológica",avaliacao:4.2,qtd:64,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false},
-  {id:"prova-001",nome:"Clínica Sorriso Vivo (prova)",telefone:"(31) 98765-1001",site:"https://instagram.com/clinicasorrisovivo",email:"",instagram:"@clinicasorrisovivo",facebook:"",endereco:"Rua das Flores, 120, Centro",categoria:"Clínica odontológica",avaliacao:4.8,qtd:210,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false},
-  {id:"prova-002",nome:"Odonto Center BH (prova)",telefone:"(31) 3222-2002",site:"https://odontocenterbh.com.br",email:"contato@odontocenterbh.com.br",instagram:"@odontocenterbh",facebook:"",endereco:"Av. Afonso Pena, 900, Centro",categoria:"Clínica odontológica",avaliacao:4.6,qtd:540,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false},
-  {id:"prova-005",nome:"OrthoKids BH (prova)",telefone:"(31) 3333-5005",site:"https://orthokidsbh.com.br",email:"",instagram:"@orthokidsbh",facebook:"",endereco:"Av. do Contorno, 1500, Lourdes",categoria:"Ortodontia",avaliacao:4.9,qtd:320,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:true},
-  {id:"prova-006",nome:"Sorriso Fácil Lourdes (prova)",telefone:"(31) 95432-6006",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Marília de Dirceu, 80, Lourdes",categoria:"Dentista",avaliacao:4.1,qtd:9,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:false}
+  {id:"prova-003",nome:"Dentista Popular Savassi (prova)",telefone:"(31) 97654-3003",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Pernambuco, 45, Savassi",categoria:"Dentista",avaliacao:3.7,qtd:18,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
+  {id:"prova-004",nome:"Implantes Prime (prova)",telefone:"(31) 96543-4004",site:"https://linktr.ee/implantesprime",email:"",instagram:"@implantesprime",facebook:"",endereco:"Rua Sergipe, 300, Savassi",categoria:"Clínica odontológica",avaliacao:4.2,qtd:64,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
+  {id:"prova-001",nome:"Clínica Sorriso Vivo (prova)",telefone:"(31) 98765-1001",site:"https://instagram.com/clinicasorrisovivo",email:"",instagram:"@clinicasorrisovivo",facebook:"",endereco:"Rua das Flores, 120, Centro",categoria:"Clínica odontológica",avaliacao:4.8,qtd:210,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
+  {id:"prova-002",nome:"Odonto Center BH (prova)",telefone:"(31) 3222-2002",site:"https://odontocenterbh.com.br",email:"contato@odontocenterbh.com.br",instagram:"@odontocenterbh",facebook:"",endereco:"Av. Afonso Pena, 900, Centro",categoria:"Clínica odontológica",avaliacao:4.6,qtd:540,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
+  {id:"prova-005",nome:"OrthoKids BH (prova)",telefone:"(31) 3333-5005",site:"https://orthokidsbh.com.br",email:"",instagram:"@orthokidsbh",facebook:"",endereco:"Av. do Contorno, 1500, Lourdes",categoria:"Ortodontia",avaliacao:4.9,qtd:320,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:true,horario:"Aberto até às 19h (prova)",anuncia:true,etiquetas:"prioridade",responsavel:"André",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
+  {id:"prova-006",nome:"Sorriso Fácil Lourdes (prova)",telefone:"(31) 95432-6006",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Marília de Dirceu, 80, Lourdes",categoria:"Dentista",avaliacao:4.1,qtd:9,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"}
 ];
+var VERSAO = "1.1.0";
+try {
+  var guardadas = JSON.parse(localStorage.getItem("mapro-empresas-completo") || "null");
+  if(guardadas && guardadas.length) EMPRESAS = guardadas;
+} catch(err){}
+function salvarEmpresas(){ try{ localStorage.setItem("mapro-empresas-completo", JSON.stringify(EMPRESAS)); }catch(err){} }
 var foco = {estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica"};
 
 function siteDeVerdade(site){
@@ -153,8 +255,10 @@ function etapasGuardadas(){
 function guardarEtapa(id, etapa){
   var m = etapasGuardadas(); m[id] = etapa;
   try { localStorage.setItem("mapro-etapas", JSON.stringify(m)); } catch(err){}
+  EMPRESAS.forEach(function(e){ if(e.id===id) e.etapa = etapa; });
+  salvarEmpresas();
 }
-function etapaDe(e){ return etapasGuardadas()[e.id] || "Novo"; }
+function etapaDe(e){ return e.etapa || etapasGuardadas()[e.id] || "Novo"; }
 function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
 function blocoSite(e){
@@ -174,8 +278,81 @@ function blocoSocial(e){
   return partes.length ? partes.join("<br>") : "Não achado";
 }
 
+function passaFiltro(e){
+  var busca = document.getElementById("fBusca").value.trim().toLowerCase();
+  var etapa = document.getElementById("fEtapa").value;
+  var site = document.getElementById("fSite").value;
+  var avaliacao = parseFloat(document.getElementById("fAvaliacao").value.replace(",","."));
+  var notaMin = parseInt(document.getElementById("fNota").value, 10);
+  var etiqueta = document.getElementById("fEtiqueta").value.trim().toLowerCase();
+  var responsavel = document.getElementById("fResponsavel").value.trim().toLowerCase();
+  if(busca && e.nome.toLowerCase().indexOf(busca)<0 && soDigitos(e.telefone).indexOf(soDigitos(busca))<0) return false;
+  if(busca && !soDigitos(busca) && e.nome.toLowerCase().indexOf(busca)<0) return false;
+  if(etapa && etapaDe(e)!==etapa) return false;
+  if(site==="sem_site" && e.site) return false;
+  if(site==="so_rede" && (!e.site || siteDeVerdade(e.site))) return false;
+  if(site==="tem_site" && !siteDeVerdade(e.site)) return false;
+  if(!isNaN(avaliacao) && !(e.avaliacao<=avaliacao)) return false;
+  if(!isNaN(notaMin) && nota(e).valor<notaMin) return false;
+  if(etiqueta && (e.etiquetas||"").toLowerCase().indexOf(etiqueta)<0) return false;
+  if(responsavel && (e.responsavel||"").toLowerCase()!==responsavel) return false;
+  return true;
+}
+function modeloDe(nicho){
+  var modelos = {};
+  try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
+  if(modelos[nicho]) return modelos[nicho];
+  var n = (nicho||"").toLowerCase();
+  if(n.indexOf("barbearia")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("clinica")>-1 || n.indexOf("clínica")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas, sem compromisso. Posso te mandar aqui?";
+  return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta}, sem compromisso. Posso te mandar aqui?";
+}
+function mensagemDe(e){
+  return modeloDe(e.nicho).replace("{nome}",e.nome).replace("{nicho}",e.nicho)
+    .replace("{oferta}","site e marketing").replace("{bairro}",e.bairro).replace("{cidade}",e.cidade);
+}
+function desenharAgenda(){
+  var hoje = new Date(); hoje.setHours(0,0,0,0);
+  var grupos = {atrasadas:[],hoje:[],proximas:[]};
+  EMPRESAS.forEach(function(e){
+    if(!e.retorno || etapaDe(e)==="Cliente" || etapaDe(e)==="Descartado") return;
+    var dia = new Date(e.retorno+"T00:00:00");
+    grupos[dia<hoje?"atrasadas":(dia.getTime()===hoje.getTime()?"hoje":"proximas")].push(e);
+  });
+  document.getElementById("agendaAviso").textContent =
+    (grupos.atrasadas.length || grupos.hoje.length)
+    ? "Atenção: "+grupos.atrasadas.length+" retorno(s) atrasado(s) e "+grupos.hoje.length+" para hoje."
+    : "Nenhum retorno atrasado nem para hoje.";
+  function lista(titulo, itens){
+    return "<h3>"+titulo+"</h3><ul>"+(itens.map(function(e){
+      return "<li><strong>"+esc(e.nome)+"</strong> | "+esc(e.retorno)+" | "+esc(e.acao||"Retornar contato")+" | "+esc(e.bairro)+", "+esc(e.cidade)+"</li>";
+    }).join("") || "<li>Nenhum.</li>")+"</ul>";
+  }
+  document.getElementById("agenda").innerHTML =
+    lista("Atrasadas",grupos.atrasadas)+lista("Hoje",grupos.hoje)+lista("Próximas",grupos.proximas);
+}
+function desenharRelatorio(){
+  function conta(f){ return EMPRESAS.filter(f).length; }
+  var bairros = {}, nichos = {};
+  EMPRESAS.forEach(function(e){ bairros[e.bairro]=(bairros[e.bairro]||0)+1; nichos[e.nicho]=(nichos[e.nicho]||0)+1; });
+  var rende = Object.keys(bairros).sort(function(a,b){
+    function pontos(x){ return conta(function(e){return e.bairro===x && etapaDe(e)==="Cliente";})*10
+      + conta(function(e){return e.bairro===x && ["Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;}); }
+    return pontos(b)-pontos(a);
+  })[0] || "ainda nenhum";
+  document.getElementById("relatorio").innerHTML = "<ul>"
+    +"<li>Total de empresas: "+EMPRESAS.length+"</li>"
+    +"<li>Sem site de verdade: "+conta(function(e){return !siteDeVerdade(e.site);})+"</li>"
+    +"<li>Abordadas: "+conta(function(e){return ["Abordado","Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;})
+    +" | Responderam: "+conta(function(e){return ["Respondeu","Reunião","Cliente"].indexOf(etapaDe(e))>-1;})
+    +" | Viraram cliente: "+conta(function(e){return etapaDe(e)==="Cliente";})+"</li>"
+    +"<li>Por bairro: "+esc(Object.keys(bairros).map(function(k){return k+" ("+bairros[k]+")";}).join(", "))+"</li>"
+    +"<li>Por nicho: "+esc(Object.keys(nichos).map(function(k){return k+" ("+nichos[k]+")";}).join(", "))+"</li>"
+    +"<li>Bairro que mais rende: "+esc(rende)+"</li></ul>";
+}
+function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharAgenda(); desenharRelatorio(); }
 function desenharEmpresas(){
-  var lista = EMPRESAS.filter(function(e){ return e.bairro.toLowerCase()===foco.bairro.toLowerCase(); });
+  var lista = EMPRESAS.filter(function(e){ return e.bairro.toLowerCase()===foco.bairro.toLowerCase() && passaFiltro(e); });
   var caixa = document.getElementById("empresas");
   if(!lista.length){
     caixa.innerHTML = "<p class='sub'>Nenhuma empresa de prova neste bairro. As empresas de prova estão em Savassi, Centro e Lourdes. A coleta de verdade, no aplicativo local, enche esta lista com o bairro que você escolher.</p>";
@@ -195,9 +372,32 @@ function desenharEmpresas(){
       + '<div class="bloco"><span class="rotulo">E-mail</span>'+(e.email ? esc(e.email) : "Não achado")+"</div>"
       + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+" com "+esc(e.qtd)+" avaliações</div>"
       + '<div class="bloco"><span class="rotulo">Nota de oportunidade</span><span class="nota">'+n.valor+'</span><div class="motivos">'+esc(n.motivos.join("; "))+"</div></div>"
+      + '<div class="bloco"><span class="rotulo">Horário de funcionamento</span>'+esc(e.horario||"Não mostrado na ficha")+"</div>"
+      + '<div class="bloco"><span class="rotulo">Anuncia no Google</span>'+(e.anuncia?"Sim, sinal na ficha":"Sem sinal na ficha, não inventado")+"</div>"
+      + '<div class="bloco"><span class="rotulo">Etiquetas</span>'+esc(e.etiquetas||"Nenhuma")+"</div>"
+      + '<div class="bloco"><span class="rotulo">Responsável</span>'+esc(e.responsavel||"Não definido")+"</div>"
+      + '<div class="bloco"><span class="rotulo">Próxima ação</span>'+esc(e.acao||"Revisar e abordar")+(e.retorno?" em "+esc(e.retorno):"")+"</div>"
       + '<div class="bloco"><span class="rotulo">Etapa no funil</span>'+esc(etapaDe(e))+"</div>"
-      + "</div></article>";
+      + '<details><summary>Mensagem preparada, revisar antes de enviar</summary><p>'+esc(mensagemDe(e))+"</p></details>"
+      + '<div class="mini-form" data-cartao="'+esc(e.id)+'">'
+      + '<input type="date" data-campo="retorno" value="'+esc(e.retorno||"")+'" aria-label="Data do retorno">'
+      + '<input data-campo="acao" placeholder="Próxima ação" value="'+esc(e.acao||"")+'">'
+      + '<input data-campo="etiquetas" placeholder="Etiquetas" value="'+esc(e.etiquetas||"")+'">'
+      + '<input data-campo="responsavel" placeholder="Responsável" value="'+esc(e.responsavel||"")+'">'
+      + '<button class="botao" type="button" data-guardar="'+esc(e.id)+'">Guardar retorno, etiquetas e responsável</button></div>'
+      + "</article>";
   }).join("");
+  caixa.querySelectorAll("[data-guardar]").forEach(function(botao){
+    botao.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var caixaForm = botao.closest("[data-cartao]");
+      var empresa = EMPRESAS.filter(function(x){ return x.id===botao.getAttribute("data-guardar"); })[0];
+      caixaForm.querySelectorAll("[data-campo]").forEach(function(campo){
+        empresa[campo.getAttribute("data-campo")] = campo.value;
+      });
+      salvarEmpresas(); desenharTudo();
+    });
+  });
   var cartoes = caixa.querySelectorAll(".empresa");
   for(var i=0;i<cartoes.length;i++){
     cartoes[i].addEventListener("click", function(){
@@ -228,7 +428,7 @@ function desenharFunil(){
   for(var i=0;i<selects.length;i++){
     selects[i].addEventListener("change", function(){
       guardarEtapa(this.getAttribute("data-empresa"), this.value);
-      desenharFunil(); desenharEmpresas();
+      desenharTudo();
     });
   }
 }
@@ -276,8 +476,88 @@ document.getElementById("baixar").addEventListener("click", function(){
   URL.revokeObjectURL(a.href);
 });
 
-desenharEmpresas();
-desenharFunil();
+var fEtapa = document.getElementById("fEtapa");
+ETAPAS.forEach(function(etapa){ var op=document.createElement("option"); op.textContent=etapa; fEtapa.appendChild(op); });
+["fBusca","fEtapa","fSite","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
+  document.getElementById(id).addEventListener("input", desenharEmpresas);
+  document.getElementById(id).addEventListener("change", desenharEmpresas);
+});
+document.getElementById("tema").addEventListener("click", function(){
+  document.body.classList.toggle("claro");
+  try{ localStorage.setItem("mapro-tema", document.body.classList.contains("claro")?"claro":"escuro"); }catch(err){}
+});
+document.getElementById("letras").addEventListener("click", function(){
+  document.body.classList.toggle("grande");
+  try{ localStorage.setItem("mapro-letras", document.body.classList.contains("grande")?"grande":"normal"); }catch(err){}
+});
+try{
+  if(localStorage.getItem("mapro-tema")==="claro") document.body.classList.add("claro");
+  if(localStorage.getItem("mapro-letras")==="grande") document.body.classList.add("grande");
+}catch(err){}
+document.getElementById("copia").addEventListener("click", function(){
+  var modelos = {};
+  try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
+  var conteudo = JSON.stringify({ferramenta:"MAPro",versao:VERSAO,empresas:EMPRESAS,modelos:modelos}, null, 2);
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([conteudo], {type:"application/json"}));
+  a.download = "mapro-copia-seguranca.json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+});
+document.getElementById("restaurar").addEventListener("click", function(){
+  try{
+    var dados = JSON.parse(document.getElementById("restaurarTexto").value);
+    if(dados.ferramenta!=="MAPro" || !dados.empresas) throw new Error("não é cópia do MAPro");
+    EMPRESAS = dados.empresas;
+    try{ localStorage.setItem("mapro-modelos", JSON.stringify(dados.modelos||{})); }catch(err){}
+    salvarEmpresas(); desenharTudo();
+    document.getElementById("restaurarRecado").textContent = "Cópia restaurada: "+EMPRESAS.length+" empresas.";
+  }catch(err){
+    document.getElementById("restaurarRecado").textContent = "Não deu para restaurar: "+err.message;
+  }
+});
+document.getElementById("importar").addEventListener("click", function(){
+  var linhas = document.getElementById("importarTexto").value.trim().split(/\r?\n/);
+  if(linhas.length<2){ document.getElementById("importarRecado").textContent = "Cole o cabeçalho e pelo menos uma linha."; return; }
+  var delim = linhas[0].indexOf(";")>-1 ? ";" : ",";
+  var cab = linhas[0].split(delim).map(function(x){ return x.trim().toLowerCase(); });
+  var novas=0, repetidas=0;
+  linhas.slice(1).forEach(function(linha){
+    if(!linha.trim()) return;
+    var valores = linha.split(delim), e = {id:"importada-"+Date.now()+"-"+novas,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo",naoAbordar:false,email:"",instagram:"",facebook:"",endereco:"",categoria:"",avaliacao:null,qtd:0};
+    cab.forEach(function(campo,i){ e[campo] = (valores[i]||"").trim(); });
+    if(!e.nome) return;
+    if(EMPRESAS.some(function(x){ return soDigitos(x.telefone) && soDigitos(x.telefone)===soDigitos(e.telefone); })){ repetidas++; return; }
+    EMPRESAS.push(e); novas++;
+  });
+  salvarEmpresas(); desenharTudo();
+  document.getElementById("importarRecado").textContent = novas+" novas no funil, "+repetidas+" repetidas sem duplicar.";
+});
+document.getElementById("guardarModelo").addEventListener("click", function(){
+  var nicho = document.getElementById("modeloNicho").value.trim();
+  var texto = document.getElementById("modeloTexto").value.trim();
+  if(!nicho || !texto){ document.getElementById("modeloRecado").textContent = "Preencha nicho e texto."; return; }
+  var modelos = {};
+  try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
+  modelos[nicho] = texto;
+  try{ localStorage.setItem("mapro-modelos", JSON.stringify(modelos)); }catch(err){}
+  document.getElementById("modeloRecado").textContent = "Modelo guardado para "+nicho+".";
+  desenharEmpresas();
+});
+document.getElementById("atualizacao").addEventListener("click", function(){
+  var recado = document.getElementById("atualizacaoRecado");
+  recado.textContent = "Conferindo...";
+  fetch("https://raw.githubusercontent.com/gazzire/MAPro/main/gleads.py")
+    .then(function(r){ return r.text(); })
+    .then(function(texto){
+      var m = texto.match(/VERSAO\s*=\s*"([0-9.]+)"/);
+      var nova = m ? m[1] : null;
+      recado.textContent = (nova && nova!==VERSAO)
+        ? "Tem versão nova: "+nova+". Você está na "+VERSAO+". Nada foi baixado sozinho."
+        : "Você já está na versão mais nova conferida: "+VERSAO+".";
+    })
+    .catch(function(){ recado.textContent = "Não deu para conferir agora, sem rede ou sem resposta. Nada foi baixado."; });
+});
+desenharTudo();
 </script>
 </body>
 </html>

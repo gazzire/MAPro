@@ -193,8 +193,10 @@ def main():
     blocos = dict(gleads.blocos_empresa(dict(pior)))
     conferir("blocos separados com todos os rotulos",
              list(blocos) == ["Site", "Telefone", "WhatsApp", "Mídia social", "E-mail",
-                              "Avaliação", "Nota de oportunidade", "Etapa no funil",
-                              "Não abordar"], list(blocos))
+                              "Avaliação", "Nota de oportunidade",
+                              "Horário de funcionamento", "Anuncia no Google",
+                              "Etiquetas", "Responsável", "Próxima ação",
+                              "Etapa no funil", "Não abordar"], list(blocos))
     conferir("bloco WhatsApp sim para celular com link manual",
              blocos["WhatsApp"].startswith("sim")
              and gleads.link_whatsapp(pior["telefone"]) == "https://wa.me/5531976543003",
@@ -367,6 +369,120 @@ def main():
              and "Dentista Popular Savassi" in planilha
              and "OrthoKids" not in planilha
              and "Não tem site" in planilha, planilha[:300])
+
+    # ---- MAPro completo: funcionalidades do usuario
+    from datetime import date, timedelta
+    hoje = date.today()
+    gleads.definir_retorno(con, pior["id"], "Ligar de volta", (hoje - timedelta(days=1)).isoformat())
+    gleads.definir_retorno(con, so_rede["id"], "Mandar proposta revisada", hoje.isoformat())
+    agenda = gleads.agenda_retornos(con, hoje=hoje)
+    conferir("agenda separa atrasadas e hoje com aviso na tela",
+             [e["id"] for e in agenda["atrasadas"]] == [pior["id"]]
+             and [e["id"] for e in agenda["hoje"]] == [so_rede["id"]]
+             and "Agenda de retorno" in gleads.pagina(con)
+             and "atrasada" in gleads.pagina(con), agenda.keys())
+    try:
+        gleads.definir_retorno(con, pior["id"], "x", "30/12/2026")
+        conferir("data de retorno errada e recusada", False)
+    except ValueError:
+        conferir("data de retorno errada e recusada com aviso claro", True)
+
+    gleads.definir_etiquetas_responsavel(con, pior["id"], "prioridade, sem site", "André")
+    conferir("etiquetas e responsavel com filtro",
+             [e["id"] for e in gleads.filtrar_funil(con, etiqueta="prioridade")] == [pior["id"]]
+             and [e["id"] for e in gleads.filtrar_funil(con, responsavel="andré")] == [pior["id"]])
+
+    conferir("busca por nome e por telefone",
+             len(gleads.filtrar_funil(con, busca="Dentista Popular")) == 1
+             and len(gleads.filtrar_funil(con, busca="97654")) == 1)
+    conferir("filtros combinados etapa, sem site, avaliacao e nota",
+             len(gleads.filtrar_funil(con, etapa="Abordado", situacao_site_filtro="sem_site",
+                                      avaliacao_max="4,0", nota_min=90)) == 1
+             and len(gleads.filtrar_funil(con, situacao_site_filtro="so_rede_social")) >= 2
+             and len(gleads.filtrar_funil(con, situacao_site_filtro="tem_site")) >= 2)
+
+    csv_import = ("nome;telefone;site;estado;cidade;bairro;nicho;etapa;etiquetas;responsavel\n"
+                  "Padaria Importada (prova);(31) 98888-9999;;MG;Belo Horizonte;Savassi;padaria;Qualificado;importada;Maria\n"
+                  "Dentista Popular Savassi (prova);(31) 97654-3003;;MG;Belo Horizonte;Savassi;dentista;Novo;;\n"
+                  ";(31) 90000-0000;;MG;Belo Horizonte;Savassi;padaria;Novo;;")
+    imp = gleads.importar_planilha(con, csv_import)
+    importada = con.execute("SELECT * FROM empresas WHERE nome LIKE 'Padaria Importada%'").fetchone()
+    conferir("importacao entra sem duplicar pela trava de telefone",
+             imp == {"novas": 1, "repetidas": 1, "ignoradas": 1}
+             and importada["etapa"] == "Qualificado"
+             and importada["etiquetas"] == "importada"
+             and importada["responsavel"] == "Maria", imp)
+
+    gleads.mudar_etapa(con, importada["id"], "Cliente")
+    gleads.mudar_etapa(con, so_rede["id"], "Respondeu")
+    rel = gleads.relatorio(con)
+    conferir("relatorio simples contado do banco",
+             rel["total"] >= 10 and rel["sem_site"] >= 3 and rel["abordadas"] >= 3
+             and rel["responderam"] >= 2 and rel["clientes"] == 1
+             and any(x["bairro"] == "Savassi" for x in rel["por_bairro"])
+             and rel["bairro_que_mais_rende"]["bairro"] == "Savassi", rel)
+    conferir("relatorio aparece na tela", "Relatório simples" in gleads.pagina(con)
+             and "Bairro que mais rende" in gleads.pagina(con))
+
+    html_anuncio = html_ficha.replace("</body>",
+        '<div aria-label="Horário de funcionamento: Aberto até às 19h"></div>'
+        '<span>Patrocinado</span></body>')
+    ficha2 = gleads.ler_ficha_html(html_anuncio, links[0])
+    conferir("horario e anuncio lidos quando a ficha mostra",
+             ficha2["horario"] == "Aberto até às 19h" and ficha2["anuncia"] == 1
+             and ficha2["anuncio_texto"] == "Patrocinado", ficha2)
+    conferir("sem sinal na ficha nao inventa horario nem anuncio",
+             ficha["horario"] is None and ficha["anuncia"] is None)
+
+    conferir("modelo padrao por nicho",
+             "barbearias" in gleads.modelo_padrao_para_nicho("barbearia")
+             and "clínicas" in gleads.modelo_padrao_para_nicho("clínica odontológica"))
+    gleads.salvar_modelo(con, "padaria", "Olá {nome}, de {bairro}, {cidade}: {oferta} para {nicho}. Revisar antes.")
+    msg = gleads.preparar_mensagem({"nome": "Padaria X"}, "site novo",
+                                   modelo=gleads.modelo_para_nicho(con, "padaria"),
+                                   nicho="padaria", bairro="Savassi", cidade="Belo Horizonte")
+    conferir("modelo editavel guardado e aplicado com revisao manual",
+             msg == "Olá Padaria X, de Savassi, Belo Horizonte: site novo para padaria. Revisar antes.", msg)
+
+    copia = gleads.copia_seguranca(con)
+    total_antes = copia["empresas"].__len__()
+    banco3 = Path(tempfile.mkdtemp()) / "copia.db"
+    con3 = gleads.conectar(banco3)
+    rest = gleads.restaurar_copia(con3, copia)
+    conferir("copia de seguranca restaura empresas e historico",
+             rest["empresas"] == total_antes
+             and con3.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == total_antes
+             and con3.execute("SELECT COUNT(*) c FROM historico").fetchone()["c"] > 0, rest)
+    try:
+        gleads.restaurar_copia(con3, {"ferramenta": "Outra"})
+        conferir("copia de outra ferramenta e recusada", False)
+    except ValueError:
+        conferir("copia de outra ferramenta e recusada", True)
+    con3.close()
+
+    atual = gleads.verificar_atualizacao(buscar=lambda url: 'VERSAO = "9.9.9"')
+    conferir("atualizacao avisada sem baixar nada sozinho",
+             atual["tem_atualizacao"] is True and atual["versao_nova"] == "9.9.9"
+             and "Nada foi baixado sozinho" in atual["aviso"], atual)
+    sem_rede = gleads.verificar_atualizacao(
+        buscar=lambda url: (_ for _ in ()).throw(OSError("sem rede")))
+    conferir("sem rede declara limite da conferencia",
+             sem_rede["tem_atualizacao"] is False and "Não deu para conferir" in sem_rede["aviso"])
+
+    pagina_completa = gleads.pagina(con)
+    conferir("ajuda, letras grandes, modo claro e escuro na tela",
+             "Ajuda rápida" in pagina_completa and "Letras grandes" in pagina_completa
+             and "Modo claro ou escuro" in pagina_completa)
+    conferir("tenha o seu MAPro com Fork e Pages na tela",
+             "Tenha o seu MAPro" in pagina_completa and "Fork" in pagina_completa
+             and "usuario.github.io/MAPro" in pagina_completa
+             and "sem misturar com os dados de ninguém" in pagina_completa)
+    conferir("ferramentas na tela: importar, restaurar, modelo, copia",
+             all(x in pagina_completa for x in
+                 ("Importar lista existente", "Restaurar cópia de segurança",
+                  "Modelo de mensagem por nicho", "Baixar cópia de segurança",
+                  "Conferir atualização")))
+
 
     con.close()
 

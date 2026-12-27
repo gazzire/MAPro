@@ -26,7 +26,7 @@ import sys
 import time
 import unicodedata
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote_plus, unquote, urlparse
@@ -34,6 +34,8 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 BASE = Path(__file__).resolve().parent
 BANCO = BASE / "gleads.db"
 PORTA = 8765
+VERSAO = "1.1.0"
+REPOSITORIO = "https://github.com/gazzire/MAPro"
 
 ETAPAS = ["Novo", "Qualificado", "Abordado", "Respondeu", "Reunião", "Cliente", "Descartado"]
 
@@ -97,6 +99,15 @@ def conectar(caminho=None):
     colunas = [l[1] for l in con.execute("PRAGMA table_info(empresas)")]
     if "facebook" not in colunas:
         con.execute("ALTER TABLE empresas ADD COLUMN facebook TEXT")
+    for coluna, tipo in (("etiquetas", "TEXT"), ("responsavel", "TEXT"),
+                         ("proxima_acao_data", "TEXT"), ("horario", "TEXT"),
+                         ("anuncia", "INTEGER"), ("anuncio_texto", "TEXT")):
+        if coluna not in colunas:
+            con.execute("ALTER TABLE empresas ADD COLUMN " + coluna + " " + tipo)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS modelos_mensagem (
+            nicho TEXT PRIMARY KEY, texto TEXT NOT NULL, atualizado_em TEXT
+        )""")
     con.execute("""
         CREATE TABLE IF NOT EXISTS lotes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -240,6 +251,15 @@ def blocos_empresa(empresa):
          if avaliacao is not None else "sem avaliação"),
         ("Nota de oportunidade", str(empresa.get("nota") or 0) + ": " +
          (empresa.get("motivos") or "")),
+        ("Horário de funcionamento", empresa.get("horario") or "não mostrado na ficha"),
+        ("Anuncia no Google", ("sim, sinal na ficha: " + empresa["anuncio_texto"])
+         if empresa.get("anuncia") and empresa.get("anuncio_texto")
+         else ("sim, sinal na ficha" if empresa.get("anuncia")
+               else "sem sinal na ficha, não inventado")),
+        ("Etiquetas", empresa.get("etiquetas") or "nenhuma"),
+        ("Responsável", empresa.get("responsavel") or "não definido"),
+        ("Próxima ação", (empresa.get("proxima_acao") or "Revisar e abordar") +
+         (" em " + empresa["proxima_acao_data"] if empresa.get("proxima_acao_data") else "")),
         ("Etapa no funil", empresa.get("etapa") or "Novo"),
         ("Não abordar", "sim, marcado, fica fora de qualquer abordagem"
          if empresa.get("nao_abordar") else "não"),
@@ -272,22 +292,55 @@ def calcular_nota(empresa):
     return min(nota, 100), motivos
 
 
-def preparar_mensagem(empresa, oferta):
-    """Texto de abordagem para revisao manual. Nunca sai sozinho."""
+MODELOS_PADRAO = (
+    ("clínica", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas e posso mostrar uma ideia pronta para vocês captarem mais pacientes pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("barbearia", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias e posso mostrar uma ideia pronta para encher mais a agenda pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("restaurante", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para restaurantes e posso mostrar uma ideia pronta para trazer mais clientes pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("loja", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para lojas e posso mostrar uma ideia pronta para vender mais para quem busca no bairro, sem compromisso. Posso te mandar aqui?"),
+)
+MODELO_GERAL = ("Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, "
+                "em {bairro}, {cidade}. Trabalho com {oferta} e posso te mostrar "
+                "uma ideia pronta, sem compromisso. Posso te mandar aqui?")
+
+
+def modelo_padrao_para_nicho(nicho):
+    alvo = sem_acento(nicho)
+    for chave, texto in MODELOS_PADRAO:
+        if sem_acento(chave) in alvo:
+            return texto
+    return MODELO_GERAL
+
+
+def modelo_para_nicho(con, nicho):
+    """Modelo editável salvo pela pessoa, senão o modelo padrão do nicho."""
+    if con is not None:
+        linha = con.execute("SELECT texto FROM modelos_mensagem WHERE lower(nicho) = lower(?)",
+                            (nicho or "",)).fetchone()
+        if linha:
+            return linha["texto"]
+    return modelo_padrao_para_nicho(nicho)
+
+
+def salvar_modelo(con, nicho, texto):
+    if not (nicho or "").strip() or not (texto or "").strip():
+        raise ValueError("Modelo precisa de nicho e texto preenchidos.")
+    con.execute("INSERT INTO modelos_mensagem (nicho, texto, atualizado_em) VALUES (?, ?, ?) "
+                "ON CONFLICT(nicho) DO UPDATE SET texto = excluded.texto, "
+                "atualizado_em = excluded.atualizado_em",
+                (nicho.strip(), texto.strip(), agora()))
+    con.commit()
+    return texto.strip()
+
+
+def preparar_mensagem(empresa, oferta, modelo=None, nicho="", bairro="", cidade=""):
+    """Texto de abordagem para revisão manual. Nunca sai sozinho."""
     nome = empresa.get("nome") or "sua empresa"
-    motivos = empresa.get("motivos") or ""
-    gancho = "vi a " + nome + " no Google Maps"
-    if "sem site" in motivos:
-        gancho += " e notei que vocês ainda não têm um site próprio"
-    elif "avaliação fraca" in motivos:
-        gancho += " e notei que a avaliação de vocês pode melhorar"
-    elif "poucas avaliações" in motivos:
-        gancho += " e notei que vocês têm poucas avaliações ainda"
-    texto = ("Olá, tudo bem? Sou o André, da GAZIRE. Eu " + gancho + ". "
-             "Trabalho com " + (oferta or "site e marketing para empresas locais") +
-             " e posso te mostrar uma ideia pronta para a " + nome + ", sem compromisso. "
-             "Posso te mandar aqui?")
-    return texto
+    texto = modelo or modelo_padrao_para_nicho(nicho or empresa.get("nicho"))
+    return (texto.replace("{nome}", nome)
+            .replace("{nicho}", nicho or empresa.get("nicho") or "")
+            .replace("{oferta}", oferta or "site e marketing para empresas locais")
+            .replace("{bairro}", bairro or empresa.get("bairro") or "")
+            .replace("{cidade}", cidade or empresa.get("cidade") or ""))
 
 
 # ---------------------------------------------------------------- entrada no funil
@@ -331,15 +384,16 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
         empresa["facebook"] = extrair_facebook(empresa.get("site"))
     nota, motivos = calcular_nota(empresa)
     empresa["motivos"] = ", ".join(motivos)
-    mensagem = preparar_mensagem(empresa, oferta)
+    mensagem = preparar_mensagem(empresa, oferta, modelo=modelo_para_nicho(con, nicho), nicho=nicho, bairro=bairro, cidade=cidade)
 
     cur = con.execute("""
         INSERT INTO empresas (codigo_lugar, nome, telefone, telefone_digitos, site,
             tem_site, email, instagram, facebook, endereco, categoria, avaliacao, qtd_avaliacoes,
             link_maps, estado, cidade, bairro, nicho, oferta, nota, motivos, etapa,
-            origem, prova, nao_abordar, proxima_acao, mensagem, coletado_em, criado_em)
+            origem, prova, nao_abordar, proxima_acao, mensagem, coletado_em, criado_em,
+            etiquetas, responsavel, proxima_acao_data, horario, anuncia, anuncio_texto)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Novo',
-            ?, ?, 0, 'Revisar e abordar', ?, ?, ?)""",
+            ?, ?, 0, 'Revisar e abordar', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (empresa.get("codigo_lugar"), empresa.get("nome"), empresa.get("telefone"),
          so_digitos(empresa.get("telefone")), empresa.get("site"), empresa["tem_site"],
          empresa.get("email"), empresa.get("instagram"), empresa.get("facebook"),
@@ -348,7 +402,10 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
          empresa.get("link_maps"), estado, cidade, bairro or "", nicho, oferta,
          nota, empresa["motivos"],
          "Prova (dados de exemplo)" if prova else "Google Maps",
-         1 if prova else 0, mensagem, agora(), agora()))
+         1 if prova else 0, mensagem, agora(), agora(),
+         empresa.get("etiquetas"), empresa.get("responsavel"),
+         empresa.get("proxima_acao_data"), empresa.get("horario"),
+         empresa.get("anuncia"), empresa.get("anuncio_texto")))
     empresa_id = cur.lastrowid
     registrar(con, empresa_id,
               "Entrou automática no funil pelo garimpo de " + nicho + " em " +
@@ -386,15 +443,231 @@ def lista_para_abordar(con):
         "ORDER BY nota DESC").fetchall()
 
 
-def filtrar_funil(con, estado="", cidade="", bairro="", nicho=""):
+def filtrar_funil(con, estado="", cidade="", bairro="", nicho="", busca="",
+                  etapa="", situacao_site_filtro="", avaliacao_max=None,
+                  nota_min=None, etiqueta="", responsavel=""):
+    """Filtros combinados: localização, nicho, busca, etapa, site, avaliação,
+    nota, etiqueta e responsável. Tudo junto, do jeito que a pessoa montar."""
     sql = "SELECT * FROM empresas WHERE 1 = 1"
     params = []
-    for campo, valor in (("estado", estado), ("cidade", cidade), ("bairro", bairro), ("nicho", nicho)):
+    for campo, valor in (("estado", estado), ("cidade", cidade), ("bairro", bairro),
+                         ("nicho", nicho), ("etapa", etapa), ("responsavel", responsavel)):
         if valor:
             sql += " AND lower(" + campo + ") = lower(?)"
             params.append(valor)
+    if busca:
+        digitos = so_digitos(busca)
+        if digitos:
+            sql += " AND (lower(nome) LIKE lower(?) OR telefone_digitos LIKE ?)"
+            params.extend(["%" + busca + "%", "%" + digitos + "%"])
+        else:
+            sql += " AND lower(nome) LIKE lower(?)"
+            params.append("%" + busca + "%")
+    if situacao_site_filtro == "sem_site":
+        sql += " AND tem_site = 0 AND (site IS NULL OR site = '')"
+    elif situacao_site_filtro == "so_rede_social":
+        sql += " AND tem_site = 0 AND site IS NOT NULL AND site != ''"
+    elif situacao_site_filtro == "tem_site":
+        sql += " AND tem_site = 1"
+    if avaliacao_max not in (None, ""):
+        sql += " AND avaliacao IS NOT NULL AND avaliacao <= ?"
+        params.append(float(str(avaliacao_max).replace(",", ".")))
+    if nota_min not in (None, ""):
+        sql += " AND nota >= ?"
+        params.append(int(nota_min))
+    if etiqueta:
+        sql += " AND lower(etiquetas) LIKE lower(?)"
+        params.append("%" + etiqueta + "%")
     sql += " ORDER BY nota DESC, nome"
     return con.execute(sql, params).fetchall()
+
+
+def definir_retorno(con, empresa_id, acao, data_retorno):
+    """Agenda de retorno: próxima ação com data, registrada no histórico."""
+    try:
+        dia = date.fromisoformat((data_retorno or "").strip())
+    except ValueError:
+        raise ValueError("Data do retorno precisa estar no formato ano-mês-dia, por exemplo 2026-12-30.")
+    con.execute("UPDATE empresas SET proxima_acao = ?, proxima_acao_data = ? WHERE id = ?",
+                ((acao or "Retornar contato").strip(), dia.isoformat(), empresa_id))
+    registrar(con, empresa_id, "Retorno agendado para " + dia.isoformat() +
+              ": " + (acao or "Retornar contato").strip() + ".")
+    con.commit()
+    return dia.isoformat()
+
+
+def agenda_retornos(con, hoje=None):
+    """Lista do dia, atrasadas e próximas. Cliente e descartado ficam fora."""
+    hoje = hoje or date.today()
+    linhas = con.execute(
+        "SELECT * FROM empresas WHERE proxima_acao_data IS NOT NULL "
+        "AND proxima_acao_data != '' AND etapa NOT IN ('Cliente', 'Descartado') "
+        "ORDER BY proxima_acao_data, nota DESC").fetchall()
+    agenda = {"atrasadas": [], "hoje": [], "proximas": []}
+    for linha in linhas:
+        dia = date.fromisoformat(linha["proxima_acao_data"])
+        chave = "atrasadas" if dia < hoje else ("hoje" if dia == hoje else "proximas")
+        agenda[chave].append(linha)
+    return agenda
+
+
+def definir_etiquetas_responsavel(con, empresa_id, etiquetas, responsavel):
+    con.execute("UPDATE empresas SET etiquetas = ?, responsavel = ? WHERE id = ?",
+                ((etiquetas or "").strip() or None,
+                 (responsavel or "").strip() or None, empresa_id))
+    registrar(con, empresa_id, "Etiquetas: " + ((etiquetas or "").strip() or "nenhuma") +
+              ". Responsável: " + ((responsavel or "").strip() or "não definido") + ".")
+    con.commit()
+
+
+def relatorio(con):
+    """Relatório simples do funil, contado direto do banco."""
+    def conta(sql, params=()):
+        return con.execute(sql, params).fetchone()["c"]
+    por_bairro = [dict(l) for l in con.execute(
+        "SELECT bairro, COUNT(*) total FROM empresas GROUP BY bairro ORDER BY total DESC, bairro")]
+    por_nicho = [dict(l) for l in con.execute(
+        "SELECT nicho, COUNT(*) total FROM empresas GROUP BY nicho ORDER BY total DESC, nicho")]
+    rende = con.execute(
+        "SELECT bairro, COUNT(*) total, "
+        "SUM(CASE WHEN etapa = 'Cliente' THEN 1 ELSE 0 END) clientes, "
+        "SUM(CASE WHEN etapa IN ('Respondeu', 'Reunião', 'Cliente') THEN 1 ELSE 0 END) responderam "
+        "FROM empresas GROUP BY bairro ORDER BY clientes DESC, responderam DESC, total DESC LIMIT 1").fetchone()
+    return {
+        "total": conta("SELECT COUNT(*) c FROM empresas"),
+        "por_bairro": por_bairro,
+        "por_nicho": por_nicho,
+        "sem_site": conta("SELECT COUNT(*) c FROM empresas WHERE tem_site = 0"),
+        "abordadas": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
+                           "('Abordado', 'Respondeu', 'Reunião', 'Cliente')"),
+        "responderam": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
+                             "('Respondeu', 'Reunião', 'Cliente')"),
+        "clientes": conta("SELECT COUNT(*) c FROM empresas WHERE etapa = 'Cliente'"),
+        "bairro_que_mais_rende": dict(rende) if rende else None,
+    }
+
+
+ALIASES_IMPORTACAO = {
+    "nome": "nome", "empresa": "nome", "telefone": "telefone", "celular": "telefone",
+    "site": "site", "email": "email", "e-mail": "email", "instagram": "instagram",
+    "facebook": "facebook", "endereco": "endereco", "endereço": "endereco",
+    "categoria": "categoria", "avaliacao": "avaliacao", "avaliação": "avaliacao",
+    "qtd_avaliacoes": "qtd_avaliacoes", "quantidade de avaliações": "qtd_avaliacoes",
+    "codigo_lugar": "codigo_lugar", "estado": "estado", "cidade": "cidade",
+    "bairro": "bairro", "nicho": "nicho", "etapa": "etapa",
+    "etapa no funil": "etapa", "etiquetas": "etiquetas", "responsavel": "responsavel",
+    "responsável": "responsavel", "proxima_acao_data": "proxima_acao_data",
+    "horario": "horario", "horário": "horario",
+}
+
+
+def importar_planilha(con, conteudo, estado="", cidade="", bairro="", nicho="", oferta=""):
+    """
+    Importa lista existente em arquivo de planilha texto, separado por ponto
+    e vírgula ou vírgula. Sem duplicar: vale a trava de código e telefone.
+    """
+    if isinstance(conteudo, bytes):
+        conteudo = conteudo.decode("utf-8-sig", "ignore")
+    texto = (conteudo or "").lstrip("\ufeff").strip()
+    if not texto:
+        raise ValueError("Arquivo de importação vazio.")
+    primeira = texto.splitlines()[0]
+    delimitador = ";" if primeira.count(";") >= primeira.count(",") else ","
+    leitor = csv.DictReader(io.StringIO(texto), delimiter=delimitador)
+    novas = repetidas = ignoradas = 0
+    for linha in leitor:
+        empresa = {}
+        for chave, valor in linha.items():
+            campo = ALIASES_IMPORTACAO.get(sem_acento(chave).replace("_", " ").strip()) or \
+                ALIASES_IMPORTACAO.get((chave or "").strip().lower())
+            if campo and valor not in (None, ""):
+                empresa[campo] = valor.strip() if isinstance(valor, str) else valor
+        if not empresa.get("nome"):
+            ignoradas += 1
+            continue
+        for campo in ("avaliacao",):
+            if empresa.get(campo):
+                try:
+                    empresa[campo] = float(str(empresa[campo]).replace(",", "."))
+                except ValueError:
+                    empresa[campo] = None
+        if empresa.get("qtd_avaliacoes"):
+            try:
+                empresa["qtd_avaliacoes"] = int(re.sub(r"\D", "", str(empresa["qtd_avaliacoes"])) or 0)
+            except ValueError:
+                empresa["qtd_avaliacoes"] = None
+        etapa = empresa.pop("etapa", None)
+        empresa_id, criado = entrar_no_funil(
+            con, empresa, empresa.get("estado") or estado,
+            empresa.get("cidade") or cidade, empresa.get("bairro") or bairro,
+            empresa.get("nicho") or nicho, oferta)
+        if criado:
+            novas += 1
+            if etapa in ETAPAS and etapa != "Novo":
+                mudar_etapa(con, empresa_id, etapa)
+        else:
+            repetidas += 1
+    return {"novas": novas, "repetidas": repetidas, "ignoradas": ignoradas}
+
+
+def copia_seguranca(con):
+    """Cópia de segurança dos dados com um toque, em texto guardável."""
+    return {
+        "ferramenta": "MAPro", "versao": VERSAO, "gerado_em": agora(),
+        "empresas": [dict(l) for l in con.execute("SELECT * FROM empresas ORDER BY id")],
+        "historico": [dict(l) for l in con.execute("SELECT * FROM historico ORDER BY id")],
+        "lotes": [dict(l) for l in con.execute("SELECT * FROM lotes ORDER BY id")],
+        "modelos_mensagem": [dict(l) for l in con.execute("SELECT * FROM modelos_mensagem")],
+    }
+
+
+def restaurar_copia(con, dados):
+    """Restaura a cópia de segurança, trocando os dados atuais pelos da cópia."""
+    if isinstance(dados, (str, bytes)):
+        dados = json.loads(dados)
+    if not isinstance(dados, dict) or dados.get("ferramenta") != "MAPro":
+        raise ValueError("Este arquivo não é uma cópia de segurança do MAPro.")
+    with con:
+        for tabela in ("historico", "lotes", "modelos_mensagem", "empresas"):
+            con.execute("DELETE FROM " + tabela)
+        for tabela in ("empresas", "historico", "lotes", "modelos_mensagem"):
+            colunas = [l[1] for l in con.execute("PRAGMA table_info(" + tabela + ")")]
+            for linha in dados.get(tabela, []):
+                campos = [c for c in colunas if c in linha]
+                con.execute("INSERT INTO " + tabela + " (" + ", ".join(campos) +
+                            ") VALUES (" + ", ".join("?" for _ in campos) + ")",
+                            [linha[c] for c in campos])
+    return {"empresas": len(dados.get("empresas", [])),
+            "historico": len(dados.get("historico", []))}
+
+
+def verificar_atualizacao(buscar=None):
+    """
+    Confere se há versão nova no repositório, quando houver rede.
+    Só avisa: nunca baixa nem instala nada sozinho.
+    """
+    url = "https://raw.githubusercontent.com/gazzire/MAPro/main/gleads.py"
+    try:
+        if buscar is not None:
+            texto = buscar(url)
+        else:
+            pedido = urllib.request.Request(url, headers={"User-Agent": "MAPro local"})
+            with urllib.request.urlopen(pedido, timeout=8) as resposta:
+                texto = resposta.read(200000).decode("utf-8", "ignore")
+    except Exception as erro:
+        return {"versao_atual": VERSAO, "versao_nova": None, "tem_atualizacao": False,
+                "aviso": "Não deu para conferir atualização agora, sem rede ou sem resposta. "
+                         "Nada foi baixado. (" + type(erro).__name__ + ")"}
+    m = re.search(r'VERSAO\s*=\s*"([0-9.]+)"', texto or "")
+    nova = m.group(1) if m else None
+    def partes(v):
+        return tuple(int(x) for x in (v or "0").split(".") if x.isdigit())
+    tem = bool(nova) and partes(nova) > partes(VERSAO)
+    return {"versao_atual": VERSAO, "versao_nova": nova, "tem_atualizacao": tem,
+            "aviso": ("Tem versão nova do MAPro: " + nova + ". Você está na " + VERSAO +
+                      ". Para atualizar, baixe do repositório " + REPOSITORIO +
+                      ". Nada foi baixado sozinho.") if tem else
+                     "Você já está na versão mais nova conferida: " + VERSAO + "."}
 
 
 # ---------------------------------------------------------------- coletor do Maps
@@ -546,6 +819,15 @@ def ler_ficha_html(html, url=""):
     if not m:
         m = re.search(r"\(([0-9.]+)\)\s*</span>", html)
     empresa["qtd_avaliacoes"] = int(m.group(1).replace(".", "")) if m else None
+
+    # Horário e anúncio só quando a ficha mostra. Sem sinal, não inventa.
+    m = re.search(r'aria-label="Horário de funcionamento:\s*([^"]+)"', html)
+    if not m:
+        m = re.search(r"Horário de funcionamento[^<]*<[^>]*>([^<]+)<", html)
+    empresa["horario"] = _texto_limpo(m.group(1)) if m else None
+    m = re.search(r"\b(Patrocinado|Anúncio|Sponsored|Ad)\b", _texto_limpo(html))
+    empresa["anuncia"] = 1 if m else None
+    empresa["anuncio_texto"] = m.group(1) if m else None
     return empresa
 
 
@@ -561,6 +843,7 @@ def ler_lista_html(html):
         vistos.add(codigo)
         empresas.append({"nome": nome, "telefone": None, "site": "", "endereco": None,
                          "categoria": None, "avaliacao": None, "qtd_avaliacoes": None,
+                         "horario": None, "anuncia": None, "anuncio_texto": None,
                          "codigo_lugar": codigo, "link_maps": link})
     return empresas
 
@@ -831,6 +1114,9 @@ CAMPOS_PLANILHA = [
     ("nota", "Nota de oportunidade"), ("motivos", "Motivos"),
     ("estado", "Estado"), ("cidade", "Cidade"), ("bairro", "Bairro"),
     ("etapa", "Etapa no funil"), ("coletado_em", "Data da coleta"),
+    ("nicho", "Nicho"), ("etiquetas", "Etiquetas"), ("responsavel", "Responsável"),
+    ("proxima_acao", "Próxima ação"), ("proxima_acao_data", "Data do retorno"),
+    ("horario", "Horário de funcionamento"), ("anuncia_rotulo", "Anuncia no Google"),
 ]
 
 
@@ -843,6 +1129,7 @@ def gerar_planilha_csv(linhas):
         empresa = dict(linha)
         empresa["whatsapp"] = "sim" if parece_celular(empresa.get("telefone")) else "não"
         empresa["tem_site_rotulo"] = situacao_site(empresa)[1]
+        empresa["anuncia_rotulo"] = "sim" if empresa.get("anuncia") else "sem sinal na ficha"
         escritor.writerow([
             str(empresa.get(campo)).replace(".", ",")
             if campo == "avaliacao" and empresa.get(campo) is not None
@@ -899,8 +1186,9 @@ def carregar_prova(con):
 
 
 # ---------------------------------------------------------------- tela local
-def pagina(con, estado="", cidade="", bairro="", aviso="", nicho=""):
-    linhas = filtrar_funil(con, estado, cidade, bairro, nicho)
+def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=None):
+    filtros = filtros or {}
+    linhas = filtrar_funil(con, estado, cidade, bairro, nicho, **filtros)
     por_etapa = {etapa: [] for etapa in ETAPAS}
     for linha in linhas:
         por_etapa[linha["etapa"]].append(linha)
@@ -924,6 +1212,16 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho=""):
             "<p>Próxima ação: " + (e["proxima_acao"] or "") + "</p>"
             '<details><summary>Mensagem preparada (revisar antes de enviar)</summary><p>' +
             (e["mensagem"] or "") + "</p></details>"
+            '<form method="post" action="/retorno" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<label>Retorno <input type="date" name="data" value="' + (e["proxima_acao_data"] or "") + '"></label>'
+            '<input name="acao" placeholder="Próxima ação" value="' + html_lib.escape(e["proxima_acao"] or "", quote=True) + '">'
+            '<button type="submit">Agendar</button></form>'
+            '<form method="post" action="/etiquetas" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<input name="etiquetas" placeholder="Etiquetas, separadas por vírgula" value="' + html_lib.escape(e["etiquetas"] or "", quote=True) + '">'
+            '<input name="responsavel" placeholder="Responsável" value="' + html_lib.escape(e["responsavel"] or "", quote=True) + '">'
+            '<button type="submit">Guardar</button></form>'
             '<div class="acoes">' + botoes + "</div></article>")
 
     def esc(v):
@@ -1005,6 +1303,77 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho=""):
                       itens + "</ul></section>")
     else:
         lotes_html = ''
+    agenda = agenda_retornos(con)
+    def itens_agenda(lista):
+        return "".join("<li><strong>" + esc(e["nome"]) + "</strong> | " +
+                       esc(e["proxima_acao_data"]) + " | " + esc(e["proxima_acao"]) +
+                       " | " + esc(e["bairro"]) + ", " + esc(e["cidade"]) + "</li>"
+                       for e in lista) or "<li>Nenhum.</li>"
+    aviso_agenda = ""
+    if agenda["atrasadas"] or agenda["hoje"]:
+        aviso_agenda = ('<p class="aviso">Agenda de retorno: ' +
+                        str(len(agenda["atrasadas"])) + " atrasada(s) e " +
+                        str(len(agenda["hoje"])) + " para hoje. Veja a lista abaixo.</p>")
+    agenda_html = ('<section class="painel"><h2>Agenda de retorno</h2>'
+                   "<h3>Atrasadas</h3><ul>" + itens_agenda(agenda["atrasadas"]) + "</ul>"
+                   "<h3>Hoje</h3><ul>" + itens_agenda(agenda["hoje"]) + "</ul>"
+                   "<h3>Próximas</h3><ul>" + itens_agenda(agenda["proximas"]) + "</ul></section>")
+    rel = relatorio(con)
+    rende = rel["bairro_que_mais_rende"] or {}
+    relatorio_html = ('<section class="painel"><h2>Relatório simples</h2><ul>'
+        "<li>Total de empresas: " + str(rel["total"]) + "</li>"
+        "<li>Sem site de verdade: " + str(rel["sem_site"]) + "</li>"
+        "<li>Abordadas: " + str(rel["abordadas"]) + " | Responderam: " +
+        str(rel["responderam"]) + " | Viraram cliente: " + str(rel["clientes"]) + "</li>"
+        "<li>Por bairro: " + esc(", ".join(str(x["bairro"]) + " (" + str(x["total"]) + ")"
+                                           for x in rel["por_bairro"])) + "</li>"
+        "<li>Por nicho: " + esc(", ".join(str(x["nicho"]) + " (" + str(x["total"]) + ")"
+                                          for x in rel["por_nicho"])) + "</li>"
+        "<li>Bairro que mais rende: " + esc(rende.get("bairro") or "ainda nenhum") +
+        " (" + str(rende.get("clientes") or 0) + " cliente(s), " +
+        str(rende.get("responderam") or 0) + " resposta(s))</li></ul></section>")
+    ferramentas_html = """<section class="painel"><h2>Ferramentas do usuário</h2>
+<p><a class="botao-link" href="/copia.json">Baixar cópia de segurança</a>
+<a class="botao-link" href="/atualizacao">Conferir atualização</a>
+<a class="botao-link" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">Abrir o MAPro no GitHub</a></p>
+<details><summary>Importar lista existente</summary>
+<p>Cole aqui o conteúdo do arquivo de planilha texto, separado por ponto e vírgula ou vírgula, com cabeçalho. Repetido pelo código do lugar ou pelo telefone não duplica.</p>
+<form method="post" action="/importar">
+<label>Estado <input name="estado"></label> <label>Cidade <input name="cidade"></label>
+<label>Bairro <input name="bairro"></label> <label>Nicho <input name="nicho"></label>
+<label>Oferta <input name="oferta"></label><br>
+<textarea name="conteudo" rows="6" style="width:100%" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea><br>
+<button type="submit">Importar sem duplicar</button></form></details>
+<details><summary>Restaurar cópia de segurança</summary>
+<p>Cole aqui o conteúdo da cópia baixada. Atenção: restaurar troca os dados atuais pelos dados da cópia.</p>
+<form method="post" action="/restaurar">
+<textarea name="conteudo" rows="6" style="width:100%"></textarea><br>
+<button type="submit">Restaurar cópia</button></form></details>
+<details><summary>Modelo de mensagem por nicho, editável</summary>
+<p>Use {nome}, {nicho}, {oferta}, {bairro} e {cidade}. A mensagem continua saindo só depois da sua revisão manual, nenhum disparo automático.</p>
+<form method="post" action="/modelo">
+<label>Nicho <input name="nicho" required></label><br>
+<textarea name="texto" rows="4" style="width:100%" required></textarea><br>
+<button type="submit">Guardar modelo</button></form></details>
+</section>
+<section class="painel"><h2>Tenha o seu MAPro</h2>
+<ol>
+<li>Abra <a href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">github.com/gazzire/MAPro</a>.</li>
+<li>Aperte <strong>Fork</strong> para copiar o MAPro para a sua própria conta do GitHub.</li>
+<li>No seu repositório, em configurações, ligue o <strong>Pages</strong> no ramo <strong>main</strong>, pasta <strong>docs</strong>.</li>
+<li>O seu endereço fica <strong>usuario.github.io/MAPro</strong>, com o seu nome de usuário no lugar de usuario.</li>
+</ol>
+<p>Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.</p>
+</section>
+<section class="painel"><h2>Ajuda rápida</h2>
+<ul>
+<li>Garimpo: estado, cidade, bairro e nicho são obrigatórios juntos. Um bairro por vez, pode enfileirar com vírgula.</li>
+<li>O robô roda deslogado, com limite por hora e parada no CAPTCHA. Ele nunca contorna bloqueio.</li>
+<li>Empresa encontrada nasce direto no funil. Planilha só pelo botão Baixar planilha, quando você quiser.</li>
+<li>Mensagem preparada é só rascunho: revise antes de enviar. Nenhum disparo automático.</li>
+<li>Quem pediu para não ser abordado fica marcado e sai de qualquer abordagem.</li>
+<li>Faça cópia de segurança com um toque no botão acima e guarde o arquivo.</li>
+</ul></section>"""
     return """<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1049,8 +1418,23 @@ button{background:#f5c518;color:#111;border:0;border-radius:8px;padding:10px 14p
 .acoes{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .acoes button{background:#26303b;color:#e8edf2;padding:5px 8px;font-size:11px;font-weight:400}
 details{font-size:12px;color:#9fb0c0}
+.painel{margin:14px 20px;padding:14px 16px;background:#171d24;border:1px solid #26303b;border-radius:12px}
+.painel h2{font-size:16px;margin:0 0 8px}.painel li,.painel p{font-size:13px;color:#c4d0dc;line-height:1.55}
+.botao-link{display:inline-block;margin:0 8px 8px 0;color:#f5c518;border:1px solid #33404e;border-radius:8px;padding:7px 11px;text-decoration:none;font-size:13px}
+.mini-form{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.mini-form input{padding:6px;font-size:12px;max-width:160px}
+.mini-form button{padding:6px 9px;font-size:11px}
+textarea{background:#0d1116;color:#e8edf2;border:1px solid #33404e;border-radius:8px;padding:9px}
+body.grande{font-size:19px} body.grande .cartao p,body.grande .bloco,body.grande .painel li{font-size:16px}
+body.claro{background:#f4f6f8;color:#17202a}
+body.claro header.topo,body.claro form.garimpo,body.claro .coluna,body.claro .empresa,body.claro .painel{background:#fff;border-color:#d5dde6}
+body.claro .cartao{background:#f8fafc;border-color:#d5dde6}
+body.claro .cartao p,body.claro .painel li,body.claro .painel p{color:#33404e}
+body.claro input,body.claro select,body.claro textarea{background:#fff;color:#17202a;border-color:#b9c6d4}
 </style></head><body>
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
+<p><button type="button" onclick="alternarTema()">Modo claro ou escuro</button>
+<button type="button" onclick="alternarLetras()">Letras grandes</button></p>
 <p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p></header>
 """ + aviso_html + """
 <p class="sub" style="padding:10px 20px 0">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para varrer vários bairros da mesma cidade, separe por vírgula: Savassi, Lourdes, Centro. Cada lote entra marcado com seu bairro.</p>
@@ -1068,9 +1452,16 @@ details{font-size:12px;color:#9fb0c0}
 <label>Filtrar cidade<input name="cidade" value=\"""" + cidade + """\"></label>
 <label>Filtrar bairro<input name="bairro" value=\"""" + bairro + """\"></label>
 <label>Filtrar nicho<input name="nicho" value=\"""" + nicho + """\"></label>
+<label>Buscar nome ou telefone<input name="busca"></label>
+<label>Etapa<select name="etapa"><option value="">Todas</option><option>Novo</option><option>Qualificado</option><option>Abordado</option><option>Respondeu</option><option>Reunião</option><option>Cliente</option><option>Descartado</option></select></label>
+<label>Site<select name="situacao"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede_social">Só rede social</option><option value="tem_site">Tem site</option></select></label>
+<label>Avaliação até<input name="avaliacao_max" placeholder="4,0"></label>
+<label>Nota mínima<input name="nota_min" placeholder="50"></label>
+<label>Etiqueta<input name="etiqueta"></label>
+<label>Responsável<input name="responsavel"></label>
 <button type="submit">Filtrar funil</button>
 </form>
-""" + lotes_html + tela_visual + """
+""" + aviso_agenda + agenda_html + relatorio_html + ferramentas_html + lotes_html + tela_visual + """
 <main class="funil">""" + colunas + """</main>
 <script>
 function apontarMapa(cartao){
@@ -1079,6 +1470,12 @@ function apontarMapa(cartao){
   var mapa = document.getElementById('mapa');
   if(mapa && cartao.dataset.mapa){ mapa.src = cartao.dataset.mapa; }
 }
+function alternarTema(){ document.body.classList.toggle('claro');
+  try{ localStorage.setItem('mapro-tema', document.body.classList.contains('claro') ? 'claro' : 'escuro'); }catch(e){} }
+function alternarLetras(){ document.body.classList.toggle('grande');
+  try{ localStorage.setItem('mapro-letras', document.body.classList.contains('grande') ? 'grande' : 'normal'); }catch(e){} }
+try{ if(localStorage.getItem('mapro-tema') === 'claro') document.body.classList.add('claro');
+     if(localStorage.getItem('mapro-letras') === 'grande') document.body.classList.add('grande'); }catch(e){}
 function mover(id, etapa){
   fetch('/mover', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:'id=' + id + '&etapa=' + encodeURIComponent(etapa)}).then(function(){ location.reload(); });
@@ -1128,10 +1525,37 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(json.dumps([dict(l) for l in linhas], ensure_ascii=False),
                            "application/json; charset=utf-8")
             return
+        if partes.path == "/copia.json":
+            con = conectar()
+            conteudo = json.dumps(copia_seguranca(con), ensure_ascii=False, indent=2)
+            con.close()
+            dados = conteudo.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             'attachment; filename="mapro-copia-seguranca.json"')
+            self.send_header("Content-Length", str(len(dados)))
+            self.end_headers()
+            self.wfile.write(dados)
+            return
+        if partes.path == "/atualizacao":
+            resultado = verificar_atualizacao()
+            con = conectar()
+            html = pagina(con, aviso=resultado["aviso"])
+            con.close()
+            self.responder(html)
+            return
         q = parse_qs(partes.query)
         con = conectar()
+        filtros = {"busca": q.get("busca", [""])[0], "etapa": q.get("etapa", [""])[0],
+                   "situacao_site_filtro": q.get("situacao", [""])[0],
+                   "avaliacao_max": q.get("avaliacao_max", [""])[0],
+                   "nota_min": q.get("nota_min", [""])[0],
+                   "etiqueta": q.get("etiqueta", [""])[0],
+                   "responsavel": q.get("responsavel", [""])[0]}
         html = pagina(con, q.get("estado", [""])[0], q.get("cidade", [""])[0],
-                      q.get("bairro", [""])[0], nicho=q.get("nicho", [""])[0])
+                      q.get("bairro", [""])[0], nicho=q.get("nicho", [""])[0],
+                      filtros=filtros)
         con.close()
         self.responder(html)
 
@@ -1152,6 +1576,39 @@ class Manipulador(BaseHTTPRequestHandler):
                     str(r["ja_existiam"]) + " já existiam e não duplicaram"
                     for r in resumos) + "."
             except (ColetorIndisponivel, BloqueioDetectado, ValueError) as erro:
+                aviso = str(erro)
+        elif self.path == "/retorno":
+            try:
+                definir_retorno(con, int(campo("id")), campo("acao"), campo("data"))
+                aviso = "Retorno agendado. Ele aparece na agenda de retorno."
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/etiquetas":
+            definir_etiquetas_responsavel(con, int(campo("id")), campo("etiquetas"),
+                                          campo("responsavel"))
+            aviso = "Etiquetas e responsável guardados."
+        elif self.path == "/importar":
+            try:
+                resumo = importar_planilha(con, campo("conteudo"), campo("estado"),
+                                           campo("cidade"), campo("bairro"),
+                                           campo("nicho"), campo("oferta"))
+                aviso = ("Importação pronta: " + str(resumo["novas"]) + " novas no funil, " +
+                         str(resumo["repetidas"]) + " repetidas sem duplicar, " +
+                         str(resumo["ignoradas"]) + " ignoradas sem nome.")
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/restaurar":
+            try:
+                resumo = restaurar_copia(con, campo("conteudo"))
+                aviso = ("Cópia restaurada: " + str(resumo["empresas"]) +
+                         " empresas de volta ao funil.")
+            except (ValueError, json.JSONDecodeError) as erro:
+                aviso = "Não deu para restaurar: " + str(erro)
+        elif self.path == "/modelo":
+            try:
+                salvar_modelo(con, campo("nicho"), campo("texto"))
+                aviso = "Modelo de mensagem guardado para o nicho " + campo("nicho") + "."
+            except ValueError as erro:
                 aviso = str(erro)
         elif self.path == "/mover":
             mudar_etapa(con, int(campo("id")), campo("etapa"))

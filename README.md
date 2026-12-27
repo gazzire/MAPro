@@ -164,9 +164,8 @@ contra repetido e não abordar, mapa com contorno à esquerda e empresas à
 direita, limite por hora e parada no CAPTCHA, planilha só por escolha.
 
 Fica para depois, sem fingir que existe: amostra de site gerada com o nome
-do negócio, agenda de retorno automática, coleta programada por horário,
-sinal de quem já anuncia, leitura de horário de funcionamento e aplicativo
-de celular. Foco só no Google: nada de raspagem de Instagram.
+do negócio, coleta programada por horário e aplicativo de celular.
+Foco só no Google: nada de raspagem de Instagram.
 
 ## Limites honestos
 
@@ -201,6 +200,8 @@ de celular. Foco só no Google: nada de raspagem de Instagram.
 - gleads.db: o banco local com as empresas, o histórico e os lotes.
 - prova_ficha.html: página de prova de uma ficha, usada nos testes de leitura.
 - requirements.txt: a única dependência, Playwright, gratuita.
+- ligar.sh e ligar.bat: instalação com um comando e ligação da tela local.
+- docs/index.html: interface ativa para o GitHub Pages, celular e computador.
 
 ## Interface no GitHub Pages
 
@@ -212,3 +213,54 @@ endereço da interface é https://gazzire.github.io/MAPro/
 ## Licença
 
 MIT, uso livre para todos. Veja o arquivo LICENSE.
+
+## Tenha o seu MAPro
+
+Cada usuário com o seu, pelo próprio GitHub:
+
+1. Abra https://github.com/gazzire/MAPro
+2. Aperte Fork para copiar o MAPro para a sua própria conta do GitHub.
+3. No seu repositório, em configurações, ligue o Pages no ramo main, pasta docs.
+4. O seu endereço fica usuario.github.io/MAPro, com o seu nome de usuário no lugar de usuario.
+
+Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e
+na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.
+
+## Instalação com um comando
+
+Na pasta do projeto, um comando só instala o que falta, uma vez, e liga:
+
+- Linux: `bash ligar.sh`
+- Windows: clique duas vezes em `ligar.bat`, ou rode `ligar.bat` no terminal.
+
+Depois abra http://127.0.0.1:8765 no navegador. Ctrl+C desliga.
+
+## Tudo que o usuário tem no MAPro completo
+
+- Garimpo por estado, cidade, bairro e nicho obrigatórios juntos, fila de
+  bairros, modo rápido e detalhado, robô local deslogado, limite por hora,
+  pausa humana, parada no CAPTCHA e progresso guardado com retomada.
+- Mapa com contorno do bairro à esquerda e empresas à direita, informação
+  separada em blocos: site, telefone, WhatsApp, mídia social, e-mail,
+  avaliação, nota de oportunidade com motivos, horário de funcionamento e
+  sinal de quem anuncia quando a ficha mostra, sem inventar dado.
+- CRM próprio com funil completo, histórico, próxima ação, etiquetas e
+  responsável por empresa, com filtro.
+- Agenda de retorno: próxima ação com data, lista de atrasadas, de hoje e
+  das próximas, com aviso na tela.
+- Busca por nome e telefone e filtros combinados por estado, cidade, bairro,
+  nicho, etapa, sem site, só rede social, tem site, avaliação, nota, etiqueta
+  e responsável.
+- Importação de lista existente em arquivo de planilha texto, sem duplicar
+  pela trava de código do lugar e telefone.
+- Cópia de segurança dos dados com um toque, baixar e restaurar.
+- Relatório simples: empresas por bairro e nicho, sem site, abordadas,
+  responderam, viraram cliente e o bairro que mais rende.
+- Mensagem preparada por nicho, com modelos editáveis guardados, sempre para
+  revisão manual. Nenhum disparo automático.
+- Botão Baixar planilha no canto, só quando a pessoa quiser.
+- Ajuda dentro da tela, letras grandes e modo claro ou escuro.
+- Atualização avisada: conferência de versão nova no repositório quando
+  houver rede, sem baixar nada sozinho.
+- Tudo local e grátis, sem conta no MAPro e sem chave paga. Foco só no
+  Google, nada de raspagem de Instagram.
