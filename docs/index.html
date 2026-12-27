@@ -61,7 +61,7 @@
   form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
   form.garimpo input,form.garimpo select{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
   form.garimpo input::placeholder{color:var(--placeholder);font-style:italic}
-  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--fundo);padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)}
+  form.garimpo .acoes{grid-column:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;align-self:end}form.garimpo .acoes #montarGarimpo{flex:1;padding:16px 22px;font-size:18px;font-weight:800;border-radius:12px;white-space:nowrap}
   #recado{font-size:15px}
   #recado.erro{color:var(--vermelho)}
   #recado.ok{color:var(--verde)}
@@ -138,8 +138,8 @@
   footer a{color:var(--azul)}
   body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:17px} body.grande .cartao h2{font-size:34px}
   form.garimpo #lugarRecado{grid-column:1/-1;margin:0;min-height:20px}
-  form.garimpo label.nicho-destaque{grid-column:1/-1;color:var(--destaque);font-weight:800;font-size:15px}
-  form.garimpo label.nicho-destaque input{border:2.5px solid var(--destaque);padding:19px 18px;font-size:21px;font-weight:700;background:var(--painel2)}
+  form.garimpo label.nicho-destaque{grid-column:1/3;color:var(--destaque);font-weight:800;font-size:15px}
+  form.garimpo label.nicho-destaque input{border:2.5px solid var(--destaque);padding:15px 16px;font-size:17px;font-weight:700;background:var(--painel2)}
   .sugestoes-nicho{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-content:center}
   .sugestoes-nicho button{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:9px 15px;font-size:14.5px;cursor:pointer}
   .sugestoes-nicho button:hover,.sugestoes-nicho button.ativo{border-color:var(--destaque);color:var(--destaque);font-weight:800}
@@ -157,7 +157,8 @@
     .cartao h2{font-size:25px}
     footer{padding:0 18px 30px}
   }
-  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr 1fr;gap:14px} form.garimpo label.nicho-destaque,.sugestoes-nicho{grid-column:1/-1} }
+  @media (max-width:900px){ form.garimpo label.nicho-destaque{grid-column:1/-1} form.garimpo .acoes{grid-column:1/-1} form.garimpo .acoes #montarGarimpo{width:100%} }
+  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr 1fr;gap:14px} .sugestoes-nicho{grid-column:1/-1} }
 
 
   /* Fluido e limpo: transicao curta, sem piscar, sem disputar atencao */
@@ -182,7 +183,7 @@
       flex-direction:column;flex-wrap:nowrap;gap:4px;background:none;border:none;z-index:31}
     .abas button{text-align:left;padding:12px 14px;font-size:17px;border-bottom:none;border-left:3px solid transparent;border-radius:10px}
     .abas button.ativa{border-left-color:var(--destaque);border-bottom:none;border-radius:10px}
-    main{max-width:1180px;margin:0 auto;padding:28px 40px 130px} form.garimpo .acoes{left:248px;padding-left:40px;padding-right:40px}
+    main{max-width:1180px;margin:0 auto;padding:28px 40px 60px}
     footer{margin-left:0;max-width:1180px;padding-left:40px}
     .aviso-simples{margin-top:4px}
   }
@@ -226,13 +227,13 @@
       <datalist id="listaBairros"></datalist>
       <p class="sub" id="lugarRecado" aria-live="polite"></p>
       <label class="nicho-destaque">4 Nicho<input id="nicho" list="listaNichos" placeholder="O que procurar? gráfica" autocomplete="off"></label>
-      <datalist id="listaNichos"><option value="gráfica"></option><option value="dentista"></option><option value="posto de gasolina"></option><option value="escola"></option><option value="hospital"></option><option value="restaurante"></option><option value="oficina"></option><option value="salão"></option><option value="padaria"></option><option value="farmácia"></option><option value="academia"></option><option value="pet shop"></option><option value="imobiliária"></option><option value="advocacia"></option><option value="contabilidade"></option><option value="clínica odontológica"></option><option value="clínica médica"></option><option value="loja de roupas"></option><option value="mercado"></option><option value="pizzaria"></option><option value="barbearia"></option><option value="auto elétrica"></option><option value="borracharia"></option><option value="vidraçaria"></option><option value="marcenaria"></option><option value="serralheria"></option><option value="escola particular"></option><option value="hospital filantrópico"></option><option value="posto bandeira branca"></option><option value="hotel"></option><option value="pousada"></option><option value="creche"></option><option value="veterinária"></option><option value="ótica"></option><option value="papelaria"></option></datalist>
-      <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
       <div class="acoes">
         <button class="botao forte apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button>
         <button class="botao discreto" type="button" id="limparTudo">Limpar</button>
         <span id="recado"></span>
       </div>
+      <datalist id="listaNichos"><option value="gráfica"></option><option value="dentista"></option><option value="posto de gasolina"></option><option value="escola"></option><option value="hospital"></option><option value="restaurante"></option><option value="oficina"></option><option value="salão"></option><option value="padaria"></option><option value="farmácia"></option><option value="academia"></option><option value="pet shop"></option><option value="imobiliária"></option><option value="advocacia"></option><option value="contabilidade"></option><option value="clínica odontológica"></option><option value="clínica médica"></option><option value="loja de roupas"></option><option value="mercado"></option><option value="pizzaria"></option><option value="barbearia"></option><option value="auto elétrica"></option><option value="borracharia"></option><option value="vidraçaria"></option><option value="marcenaria"></option><option value="serralheria"></option><option value="escola particular"></option><option value="hospital filantrópico"></option><option value="posto bandeira branca"></option><option value="hotel"></option><option value="pousada"></option><option value="creche"></option><option value="veterinária"></option><option value="ótica"></option><option value="papelaria"></option></datalist>
+      <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
     </form>
     <div class="fila" id="fila"></div>
   </section>
