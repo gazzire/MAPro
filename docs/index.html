@@ -105,6 +105,7 @@
   </div>
 </header>
 <main>
+  <div class="aviso"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></div>
   <div class="aviso">Esta é a interface do MAPro ativa no GitHub, com empresas de prova claramente marcadas. A coleta de verdade roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. Aqui nada é raspado e nenhuma mensagem é enviada.</div>
 
   <nav class="abas" id="abas" aria-label="Abas do MAPro">
@@ -119,12 +120,14 @@
     <h2>Novo garimpo</h2>
     <p class="sub">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para enfileirar vários bairros da mesma cidade, separe por vírgula.</p>
     <form class="garimpo" id="formulario" novalidate>
-      <label>1. Estado (obrigatório)<input id="estado" placeholder="MG" value="MG"></label>
-      <label>2. Cidade (obrigatório)<input id="cidade" placeholder="Belo Horizonte" value="Belo Horizonte"></label>
-      <label>3. Bairro, o recorte do garimpo (obrigatório)<input id="bairro" placeholder="Savassi, Lourdes" value="Savassi"></label>
-      <label>4. Nicho (obrigatório)<input id="nicho" placeholder="clínica odontológica" value="clínica odontológica"></label>
+      <label>1. Estado (obrigatório)<input id="estado" placeholder="exemplo: MG"></label>
+      <label>2. Cidade (obrigatório)<input id="cidade" placeholder="exemplo: Belo Horizonte"></label>
+      <label>3. Bairro, o recorte do garimpo (obrigatório)<input id="bairro" placeholder="exemplo: Savassi, Lourdes"></label>
+      <label>4. Nicho (obrigatório)<input id="nicho" placeholder="exemplo: gráfica"></label>
       <div class="acoes">
         <button class="botao forte" type="submit">Montar garimpo</button>
+        <button class="botao" type="button" id="carregarProva">Carregar empresas de prova</button>
+        <button class="botao" type="button" id="limparTudo">Limpar tudo</button>
         <span id="recado"></span>
       </div>
     </form>
@@ -134,8 +137,8 @@
   <section class="visual" data-aba="mapa" hidden>
     <div class="cartao mapa">
       <h2>Mapa do bairro</h2>
-      <p class="sub" id="mapaTitulo">Savassi, Belo Horizonte, MG</p>
-      <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="https://www.google.com/maps?q=Savassi%2C%20Belo%20Horizonte%2C%20MG&output=embed"></iframe>
+      <p class="sub" id="mapaTitulo">Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.</p>
+      <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="about:blank"></iframe>
       <p class="limite">O mapa busca bairro, cidade e estado, que é a busca que faz o Google desenhar o contorno do bairro quando ele reconhece o bairro como lugar. Se não reconhecer, mostra a região sem a linha do contorno. Clicar numa empresa aponta o mapa para o endereço dela.</p>
     </div>
     <div class="cartao">
@@ -239,7 +242,7 @@
 
 <script>
 var ETAPAS = ["Novo","Qualificado","Abordado","Respondeu","Reunião","Cliente","Descartado"];
-var EMPRESAS = [
+var PROVA = [
   {id:"prova-003",nome:"Dentista Popular Savassi (prova)",telefone:"(31) 97654-3003",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Pernambuco, 45, Savassi",categoria:"Dentista",avaliacao:3.7,qtd:18,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
   {id:"prova-004",nome:"Implantes Prime (prova)",telefone:"(31) 96543-4004",site:"https://linktr.ee/implantesprime",email:"",instagram:"@implantesprime",facebook:"",endereco:"Rua Sergipe, 300, Savassi",categoria:"Clínica odontológica",avaliacao:4.2,qtd:64,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
   {id:"prova-001",nome:"Clínica Sorriso Vivo (prova)",telefone:"(31) 98765-1001",site:"https://instagram.com/clinicasorrisovivo",email:"",instagram:"@clinicasorrisovivo",facebook:"",endereco:"Rua das Flores, 120, Centro",categoria:"Clínica odontológica",avaliacao:4.8,qtd:210,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"},
@@ -248,12 +251,13 @@ var EMPRESAS = [
   {id:"prova-006",nome:"Sorriso Fácil Lourdes (prova)",telefone:"(31) 95432-6006",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Marília de Dirceu, 80, Lourdes",categoria:"Dentista",avaliacao:4.1,qtd:9,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:false,horario:"",anuncia:false,etiquetas:"",responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo"}
 ];
 var VERSAO = "1.1.0";
+var EMPRESAS = [];
 try {
   var guardadas = JSON.parse(localStorage.getItem("mapro-empresas-completo") || "null");
   if(guardadas && guardadas.length) EMPRESAS = guardadas;
 } catch(err){}
 function salvarEmpresas(){ try{ localStorage.setItem("mapro-empresas-completo", JSON.stringify(EMPRESAS)); }catch(err){} }
-var foco = {estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica"};
+var foco = {estado:"",cidade:"",bairro:"",nicho:""};
 
 function siteDeVerdade(site){
   if(!site) return false;
@@ -321,6 +325,7 @@ function normalizar(t){
   return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 }
 function doFoco(e){
+  if(!foco.estado || !foco.cidade || !foco.bairro || !foco.nicho) return false;
   return normalizar(e.estado)===normalizar(foco.estado)
     && normalizar(e.cidade)===normalizar(foco.cidade)
     && normalizar(e.bairro)===normalizar(foco.bairro)
@@ -401,12 +406,15 @@ function desenharRelatorio(){
 }
 function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharAgenda(); desenharRelatorio(); }
 function desenharEmpresas(){
-  document.getElementById("tituloEmpresas").textContent =
-    "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado;
+  document.getElementById("tituloEmpresas").textContent = foco.nicho
+    ? "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado
+    : "Empresas do bairro em foco";
   var lista = EMPRESAS.filter(function(e){ return doFoco(e) && passaFiltro(e); });
   var caixa = document.getElementById("empresas");
   if(!lista.length){
-    caixa.innerHTML = "<div class='vazio'><strong>Ainda não há empresa de " + esc(foco.nicho)
+    caixa.innerHTML = !foco.nicho
+      ? "<div class='vazio'><strong>Nenhum garimpo montado ainda.</strong><br>Preencha estado, cidade, bairro e nicho na aba Garimpo. Se quiser só conhecer a tela, aperte Carregar empresas de prova.</div>"
+      : "<div class='vazio'><strong>Ainda não há empresa de " + esc(foco.nicho)
       + " em " + esc(foco.bairro) + ", " + esc(foco.cidade) + ", " + esc(foco.estado) + ".</strong><br>"
       + "Nenhuma empresa de outro nicho é mostrada como resultado. "
       + "A coleta de verdade roda no aplicativo local, na máquina da pessoa, e enche esta lista com as empresas desse nicho nesse bairro.</div>";
@@ -463,8 +471,9 @@ function desenharEmpresas(){
 }
 
 function desenharFunil(){
-  document.getElementById("crmFoco").textContent =
-    "Mostrando só " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + ".";
+  document.getElementById("crmFoco").textContent = foco.nicho
+    ? "Mostrando só " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + "."
+    : "Funil vazio. Monte um garimpo ou carregue as empresas de prova para conhecer.";
   var funil = document.getElementById("funil");
   funil.innerHTML = ETAPAS.map(function(etapa){
     var dentro = EMPRESAS.filter(function(e){ return doFoco(e) && etapaDe(e)===etapa; });
@@ -682,6 +691,38 @@ document.getElementById("atualizacao").addEventListener("click", function(){
         : "Você já está na versão mais nova conferida: "+VERSAO+".";
     })
     .catch(function(){ recado.textContent = "Não deu para conferir agora, sem rede ou sem resposta. Nada foi baixado."; });
+});
+document.getElementById("carregarProva").addEventListener("click", function(){
+  var existentes = {};
+  EMPRESAS.forEach(function(e){ existentes[e.id] = true; });
+  PROVA.forEach(function(e){
+    if(!existentes[e.id]) EMPRESAS.push(JSON.parse(JSON.stringify(e)));
+  });
+  salvarEmpresas();
+  document.getElementById("estado").value = "MG";
+  document.getElementById("cidade").value = "Belo Horizonte";
+  document.getElementById("bairro").value = "Savassi";
+  document.getElementById("nicho").value = "clínica odontológica";
+  foco = {estado:"MG", cidade:"Belo Horizonte", bairro:"Savassi", nicho:"clínica odontológica"};
+  document.getElementById("mapa").src = "https://www.google.com/maps?q=" + encodeURIComponent("Savassi, Belo Horizonte, MG") + "&output=embed";
+  document.getElementById("mapaTitulo").textContent = "Savassi, Belo Horizonte, MG (prova)";
+  desenharTudo();
+  mostrarAba("mapa");
+});
+document.getElementById("limparTudo").addEventListener("click", function(){
+  EMPRESAS = [];
+  foco = {estado:"", cidade:"", bairro:"", nicho:""};
+  ["estado","cidade","bairro","nicho"].forEach(function(id){ document.getElementById(id).value = ""; });
+  try{
+    localStorage.removeItem("mapro-empresas-completo");
+    localStorage.removeItem("mapro-etapas");
+  }catch(err){}
+  document.getElementById("mapa").src = "about:blank";
+  document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.";
+  document.getElementById("fila").innerHTML = "";
+  document.getElementById("recado").textContent = "Tudo limpo. O MAPro voltou ao zerado.";
+  desenharTudo();
+  mostrarAba("garimpo");
 });
 desenharTudo();
 function mostrarAba(nome){

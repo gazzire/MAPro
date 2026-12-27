@@ -492,6 +492,18 @@ def main():
              and "function doFoco" in pagina_github
              and "Ainda não há empresa de" in pagina_github
              and "Nenhuma empresa de outro nicho é mostrada como resultado" in pagina_github)
+    pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
+    conferir("abre zerado, prova so pelo botao, limpar volta ao zero",
+             "var EMPRESAS = []" in pagina_github
+             and 'id="carregarProva"' in pagina_github
+             and 'id="limparTudo"' in pagina_github
+             and 'value="MG"' not in pagina_github
+             and "funciona melhor no computador" in pagina_github
+             and "Carregar empresas de prova" in pagina_completa
+             and "Limpar tudo" in pagina_completa)
+    gleads.limpar_tudo(con)
+    conferir("limpar tudo zera o banco local",
+             con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)
     conferir("ferramentas na tela: importar, restaurar, modelo, copia",
              all(x in pagina_completa for x in
                  ("Importar lista existente", "Restaurar cópia de segurança",

@@ -6,6 +6,8 @@ Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM p
 
 Endereço para entrar e já usar, sem instalar nada: https://gazzire.github.io/MAPro/
 
+O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.
+
 ![Tela visual do MAPro: mapa com o contorno do bairro à esquerda e empresas com a informação separada à direita](prova-mapa.png)
 
 ## Tenha o seu

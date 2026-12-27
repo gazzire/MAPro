@@ -1169,6 +1169,14 @@ PROVA = [
 ]
 
 
+def limpar_tudo(con):
+    """Volta ao zerado: apaga empresas, historico e lotes guardados."""
+    for tabela in ("historico", "empresas", "lotes"):
+        con.execute("DELETE FROM " + tabela)
+    con.commit()
+    return {"limpo": True}
+
+
 def carregar_prova(con):
     """Carrega os dados de prova, marcados como prova, pelo mesmo caminho real."""
     novas = repetidas = 0
@@ -1447,17 +1455,20 @@ body.claro input,body.claro select,body.claro textarea{background:#fff;color:#17
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
 <p><button type="button" onclick="alternarTema()">Modo claro ou escuro</button>
 <button type="button" onclick="alternarLetras()">Letras grandes</button></p>
+<p class="sub"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></p>
 <p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p></header>
 """ + aviso_html + """
 <p class="sub" style="padding:10px 20px 0">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para varrer vários bairros da mesma cidade, separe por vírgula: Savassi, Lourdes, Centro. Cada lote entra marcado com seu bairro.</p>
 <form class="garimpo" method="post" action="/garimpar">
-<label>1. Estado (obrigatório)<input name="estado" placeholder="MG" required></label>
-<label>2. Cidade (obrigatória)<input name="cidade" placeholder="Belo Horizonte" required></label>
-<label>3. Bairro, o recorte do garimpo (obrigatório, pode enfileirar com vírgula)<input name="bairro" placeholder="Savassi, Lourdes" required></label>
-<label>4. Nicho, o que procurar no bairro (obrigatório)<input name="nicho" placeholder="clínica odontológica" required></label>
+<label>1. Estado (obrigatório)<input name="estado" placeholder="exemplo: MG" required></label>
+<label>2. Cidade (obrigatória)<input name="cidade" placeholder="exemplo: Belo Horizonte" required></label>
+<label>3. Bairro, o recorte do garimpo (obrigatório, pode enfileirar com vírgula)<input name="bairro" placeholder="exemplo: Savassi, Lourdes" required></label>
+<label>4. Nicho, o que procurar no bairro (obrigatório)<input name="nicho" placeholder="exemplo: gráfica" required></label>
 <label>O que você quer vender<input name="oferta" placeholder="site e marketing para clínicas"></label>
 <label>Modo<select name="modo"><option value="detalhado">Detalhado: abre cada ficha, pega telefone e site</option><option value="rapido">Rápido: só a lista, sem abrir ficha</option></select></label>
 <button type="submit">Garimpar e jogar no funil</button>
+<button type="submit" formaction="/prova" formnovalidate>Carregar empresas de prova</button>
+<button type="submit" formaction="/limpar" formnovalidate>Limpar tudo</button>
 </form>
 <form class="garimpo" method="get" action="/">
 <label>Filtrar estado<input name="estado" value=\"""" + estado + """\"></label>
@@ -1685,6 +1696,13 @@ class Manipulador(BaseHTTPRequestHandler):
                 aviso = "Modelo de mensagem guardado para o nicho " + campo("nicho") + "."
             except ValueError as erro:
                 aviso = str(erro)
+        elif self.path == "/prova":
+            resumo = carregar_prova(con)
+            aviso = ("Empresas de prova carregadas, marcadas como prova: " +
+                     str(resumo["novas_no_funil"]) + " novas no funil.")
+        elif self.path == "/limpar":
+            limpar_tudo(con)
+            aviso = "Tudo limpo. O MAPro voltou ao zerado."
         elif self.path == "/mover":
             mudar_etapa(con, int(campo("id")), campo("etapa"))
             aviso = "Cartão movido."
