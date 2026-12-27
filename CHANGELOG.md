@@ -8,6 +8,7 @@
 - Arquitetura em módulos que se cruzam no mesmo cadastro: Google, Receita, bases oficiais, CRM, agenda e relatório.
 - Escolas pelo Inep com o nome oficial do arquivo de 2025 conferido no portal.
 - Pacote instalável mapro pronto para publicar sem chave guardada, pelo publicador de confiança.
+- Google primeiro, Receita depois: erro de rede na consulta vira recado curto com evidência e o lote para guardado, sem travar; ligar com um comando só instala o que falta; Receita e CEP tentam de novo uma vez antes de desistir.
 
 ## 1.2.0, 2026-12-26
 

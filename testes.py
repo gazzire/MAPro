@@ -1173,6 +1173,66 @@ def main():
     _con_g.close()
 
 
+    # Google primeiro: erro de rede vira recado curto com evidência,
+    # sem travar o lote e sem rodar o coletor duas vezes.
+    class _ChromiumQuebrado:
+        def launch(self, **kw):
+            raise RuntimeError("Page.goto: net::ERR_TUNNEL_CONNECTION_FAILED")
+    class _PlaywrightQuebrado:
+        chromium = _ChromiumQuebrado()
+        def stop(self):
+            pass
+    _importar_original = gleads.importar_playwright
+    gleads.importar_playwright = lambda: (lambda: type("F", (), {
+        "start": lambda self: _PlaywrightQuebrado()})())
+    try:
+        gleads.coletar_no_maps("barbearia", "MG", "Belo Horizonte", "Savassi")
+        conferir("erro de rede no Google declara evidência", False, "nao levantou")
+    except gleads.ColetorIndisponivel as erro:
+        conferir("erro de rede no Google declara evidência e consulta",
+                 "ERR_TUNNEL_CONNECTION_FAILED" in str(erro)
+                 and "barbearia Savassi Belo Horizonte MG" in str(erro), str(erro)[:160])
+    finally:
+        gleads.importar_playwright = _importar_original
+    _chamadas = {"n": 0}
+    def _coletor_quebra(nicho, estado, cidade, bairro, con=None, ao_coletar=None, modo="detalhado"):
+        _chamadas["n"] += 1
+        raise TypeError("erro interno de prova")
+    _con_e = gleads.conectar(":memory:")
+    try:
+        gleads.garimpar(_con_e, "MG", "Belo Horizonte", "Savassi", "barbearia",
+                        "site", coletor=_coletor_quebra)
+        conferir("erro interno para o lote sem repetir a consulta", False, "nao levantou")
+    except gleads.ColetorIndisponivel:
+        _lote = _con_e.execute("SELECT status FROM lotes ORDER BY id DESC").fetchone()
+        conferir("erro interno para o lote sem repetir a consulta",
+                 _chamadas["n"] == 1 and _lote["status"] == "parado",
+                 (_chamadas, dict(_lote)))
+    _con_e.close()
+    _ligar = (Path(gleads.__file__).parent / "ligar.sh").read_text(encoding="utf-8")
+    _ligar_bat = (Path(gleads.__file__).parent / "ligar.bat").read_text(encoding="utf-8")
+    conferir("um comando só instala o que falta nos dois sistemas",
+             "playwright install chromium" in _ligar
+             and "import playwright" in _ligar
+             and "playwright install chromium" in _ligar_bat
+             and "import playwright" in _ligar_bat)
+
+    # Receita depois: fonte fora do ar tenta de novo antes de desistir.
+    _tentativas = {"n": 0}
+    def _receita_instavel(url):
+        _tentativas["n"] += 1
+        if _tentativas["n"] == 1:
+            raise OSError("rede fora do ar")
+        return json.dumps({"razao_social": "EMPRESA PROVA LTDA",
+                           "descricao_situacao_cadastral": "ATIVA",
+                           "opcao_pelo_mei": True, "cep": "30140071",
+                           "bairro": "SAVASSI", "municipio": "BELO HORIZONTE",
+                           "uf": "MG"})
+    _rec = gleads.consultar_cnpj("19.131.243/0001-97", baixar=_receita_instavel)
+    conferir("Receita tenta de novo e só ativa com MEI separado",
+             _tentativas["n"] == 2 and _rec["situacao"] == "ATIVA" and _rec["mei"], _rec)
+
+
     con.close()
 
     print()

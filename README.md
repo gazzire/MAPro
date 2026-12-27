@@ -6,8 +6,6 @@ Web Scraping de empresas no Google Maps por estado, cidade, bairro e nicho, com 
 
 Endereço para entrar e já usar, sem instalar nada: https://gazzire.github.io/MAPro/
 
-O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.
-
 ![Tela visual do MAPro: mapa com o contorno do bairro à esquerda e empresas com a informação separada à direita](prova-mapa.png)
 
 ## Tenha o seu
@@ -23,7 +21,7 @@ Cada pessoa tem a própria cópia e os próprios dados, guardados no navegador e
 
 ## Como funciona
 
-Você preenche estado, cidade, bairro e nicho, os quatro obrigatórios juntos, e o MAPro consulta um bairro por vez. Cada empresa encontrada nasce automática no CRM da própria ferramenta, com site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade separados. Sem planilha no meio: planilha só pelo botão Baixar planilha, quando a pessoa quiser.
+Prioridade: primeiro o Google, depois a Receita. Você preenche estado, cidade, bairro e nicho, os quatro obrigatórios juntos, e o MAPro consulta o Google Maps um bairro por vez. O resultado fica na área de escolha e só o selecionado nasce no CRM da própria ferramenta. Depois, a Receita cruza no mesmo cadastro. Sem planilha no meio: planilha só pelo botão Baixar planilha, quando a pessoa quiser.
 
 O arquivo principal se chama gleads.py por dentro, nome interno da primeira versão. A marca da ferramenta é MAPro.
 
@@ -46,12 +44,11 @@ OpenStreetMap, com campo livre para bairro fora da lista, sem travar.
 Trocar o estado limpa cidade e bairro, trocar a cidade limpa o bairro.
 As listas ficam guardadas no navegador para não buscar toda hora.
 
-Tem o CEP? Digite e estado, cidade e bairro preenchem sozinhos pelo
-ViaCEP. O CEP também confere o lugar da empresa: na Receita existe bairro
-com nome errado, então quando o bairro da Receita diverge do bairro do
-CEP, o cartão mostra os dois com rótulo e trabalha com o bairro do CEP,
-sem apagar o da Receita. Empresa sem CEP ou CEP não achado fica marcada
-lugar não conferido.
+CEP é bastidor, sem campo para o usuário. Ele confere o lugar da empresa
+por dentro: na Receita existe bairro com nome errado, então quando o
+bairro da Receita diverge do bairro do CEP, o cartão mostra os dois com
+rótulo e trabalha com o bairro do CEP, sem apagar o da Receita. Empresa
+sem CEP ou CEP não achado fica marcada lugar não conferido.
 
 A lista de empresas, os cartões e o CRM mandam na tela. O mapa é apoio
 menor e recolhível, fora do caminho principal, e só carrega quando a
@@ -62,21 +59,16 @@ Exemplo: clínica odontológica Savassi Belo Horizonte MG.
 
 ## Como ligar
 
-Instalação gratuita, uma vez só, na pasta do projeto:
+Um comando só, na pasta do projeto. Ele instala o que falta, grátis, e
+liga a tela local com o coletor do Google:
+
+Linux:
 
 ```
-python3 -m venv .venv
-.venv/bin/pip install playwright
-.venv/bin/playwright install chromium
+bash ligar.sh
 ```
 
-No Windows, troque .venv/bin por .venv\Scripts nos comandos.
-
-Para ligar:
-
-```
-.venv/bin/python gleads.py
-```
+Windows: clique duas vezes em `ligar.bat`.
 
 Depois abra no navegador: http://127.0.0.1:8765
 
