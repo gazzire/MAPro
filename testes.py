@@ -1413,6 +1413,20 @@ def main():
              all(nome in _padrao for nome in ("gosom", "garimpo", "geoleadscraper"))
              and "Sem compactado" in _padrao)
 
+    _cartao = ('<a class="x" aria-label="Clinica Exemplo" '
+               'href="https://www.google.com/maps/place/Exemplo/data=!1s0x1:0x2!8m2">x</a>'
+               '<span aria-label="4,9 estrelas"></span><div class="W4Efsd"><div class="W4Efsd">'
+               '<span>Dentista</span><span> \u00b7 <span>R. Um, 10</span></span></div>'
+               '<span class="UsdlK">(31) 99999-0000</span></div>'
+               '<a data-value="Website" href="http://exemplo.com.br/">s</a>')
+    _lidas = gleads.ler_lista_html(_cartao)
+    conferir("lista do Google atual: nome antes do link, com nota, ramo, endereco, telefone e site",
+             len(_lidas) == 1 and _lidas[0]["nome"] == "Clinica Exemplo"
+             and _lidas[0]["avaliacao"] == 4.9 and _lidas[0]["categoria"] == "Dentista"
+             and _lidas[0]["endereco"] == "R. Um, 10"
+             and _lidas[0]["telefone"] == "(31) 99999-0000"
+             and _lidas[0]["site"] == "http://exemplo.com.br/", str(_lidas))
+
     con.close()
 
     print()

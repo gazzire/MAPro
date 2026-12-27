@@ -565,7 +565,7 @@ function linhaFonte(rotulo, valor){
 }
 function blocoFontes(e){
   var google = linhaFonte("Nome que o cliente vê", e.nome)
-    + linhaFonte("Avaliação", e.avaliacao!=null ? String(e.avaliacao).replace(".",",")+" com "+(e.qtd||0)+" avaliações" : "sem avaliação")
+    + linhaFonte("Avaliação", e.avaliacao!=null ? String(e.avaliacao).replace(".",",")+(e.qtd ? " com "+e.qtd+" avaliações" : "") : "sem avaliação")
     + linhaFonte("Horário", e.horario||"não mostrado na ficha")
     + linhaFonte("Site", e.site||"não tem site")
     + linhaFonte("Telefone", e.telefone)
@@ -806,7 +806,7 @@ function verTudo(e){
     + '<div class="bloco"><span class="rotulo">WhatsApp</span>'+blocoWhats(e)+"</div>"
     + '<div class="bloco"><span class="rotulo">Mídia social</span>'+blocoSocial(e)+"</div>"
     + '<div class="bloco"><span class="rotulo">E-mail</span>'+(e.email ? esc(e.email) : "Não achado")+"</div>"
-    + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+" com "+esc(e.qtd)+" avaliações</div>"
+    + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+(e.qtd ? " com "+esc(e.qtd)+" avaliações" : "")+"</div>"
     + '<div class="bloco"><span class="rotulo">Nota de oportunidade</span><span class="nota">'+nota(e).valor+'</span><div class="motivos">'+esc(nota(e).motivos.join("; "))+"</div></div>"
     + '<div class="bloco"><span class="rotulo">Horário de funcionamento</span>'+esc(e.horario||"Não mostrado na ficha")+"</div>"
     + '<div class="bloco"><span class="rotulo">Anuncia no Google</span>'+(e.anuncia?"Sim, sinal na ficha":"Sem sinal na ficha, não inventado")+"</div>"

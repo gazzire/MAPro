@@ -46,6 +46,8 @@ def consultar(dados, coletor=None):
             "Limite de " + str(LIMITE_CONSULTAS_HORA) +
             " consultas por hora do servidor atingido. Tente de novo mais tarde.")
     CONSULTAS.append(time.time())
+    # A lista do Google ja traz telefone, nota, endereco e site: segundos, nao minutos.
+    dados = dict(dados, modo=dados.get("modo") or "r\u00e1pido")
     with tempfile.TemporaryDirectory() as pasta:
         con = gleads.conectar(os.path.join(pasta, "consulta.db"))
         try:

@@ -16,6 +16,7 @@ Uso:
 """
 
 import csv
+from concurrent.futures import ThreadPoolExecutor
 import inspect
 import html as html_lib
 import io
@@ -1786,20 +1787,58 @@ def ler_ficha_html(html, url=""):
     return empresa
 
 
+def ler_cartao_da_lista(cartao):
+    """O que o proprio cartao da lista mostra: nota, ramo, endereco, telefone, site."""
+    dados = {}
+    nota = re.search(r'aria-label="(\d(?:[.,]\d)?) estrelas?', cartao)
+    if nota:
+        dados["avaliacao"] = float(nota.group(1).replace(",", "."))
+    telefone = re.search(r">\s*(\(\d{2}\)\s?9?\d{4}-\d{4})\s*<", cartao)
+    if telefone:
+        dados["telefone"] = telefone.group(1)
+    for marca in re.findall(r"<a\b[^>]*>", cartao):
+        destino = re.search(r'\shref="(http[^"]+)"', marca)
+        if destino and 'data-value="Website"' in marca:
+            dados["site"] = html_lib.unescape(destino.group(1))
+    linha = re.search(r'<div class="W4Efsd"><div class="W4Efsd">(.*?)</div>', cartao, re.S)
+    if linha:
+        partes = [re.sub(r"[\ue000-\uf8ff]", "", p).strip()
+                  for p in _texto_limpo(linha.group(1)).split("·")]
+        partes = [p for p in partes if p]
+        if partes:
+            dados["categoria"] = partes[0]
+        if len(partes) > 1:
+            dados["endereco"] = partes[-1]
+    return dados
+
+
 def ler_lista_html(html):
     """Modo rápido: empresas da lista de resultados, sem abrir ficha."""
     empresas = []
     vistos = set()
-    for m in re.finditer(r'href="(https://www\.google\.com/maps/place/[^"]+)"[^>]*aria-label="([^"]+)"', html or ""):
-        link, nome = html_lib.unescape(m.group(1)), _texto_limpo(m.group(2))
+    html = html or ""
+    marcas = [m for m in re.finditer(r"<a\b[^>]*>", html)
+              if "https://www.google.com/maps/place/" in m.group(0)]
+    for posicao, m in enumerate(marcas):
+        fim = marcas[posicao + 1].start() if posicao + 1 < len(marcas) else len(html)
+        cartao = html[m.end():fim]
+        # O Google muda a ordem dos atributos: ler cada um separado.
+        marca = m.group(0)
+        achado_link = re.search(r'\shref="(https://www\.google\.com/maps/place/[^"]+)"', marca)
+        achado_nome = re.search(r'\saria-label="([^"]+)"', marca)
+        if not achado_link or not achado_nome:
+            continue
+        link, nome = html_lib.unescape(achado_link.group(1)), _texto_limpo(achado_nome.group(1))
         codigo = codigo_do_link(link)
         if codigo in vistos or not nome:
             continue
         vistos.add(codigo)
-        empresas.append({"nome": nome, "telefone": None, "site": "", "endereco": None,
-                         "categoria": None, "avaliacao": None, "qtd_avaliacoes": None,
-                         "horario": None, "anuncia": None, "anuncio_texto": None,
-                         "codigo_lugar": codigo, "link_maps": link})
+        empresa = {"nome": nome, "telefone": None, "site": "", "endereco": None,
+                   "categoria": None, "avaliacao": None, "qtd_avaliacoes": None,
+                   "horario": None, "anuncia": None, "anuncio_texto": None,
+                   "codigo_lugar": codigo, "link_maps": link}
+        empresa.update(ler_cartao_da_lista(cartao))
+        empresas.append(empresa)
     return empresas
 
 
@@ -1855,7 +1894,13 @@ def abrir_navegador(sync_playwright):
         raise
     navegador._mapro_playwright = playwright
     contexto = navegador.new_context(locale="pt-BR")
-    return navegador, contexto.new_page()
+    pagina = contexto.new_page()
+    if not navegador_visivel():
+        # No servidor de 512 MB: sem imagem, fonte e video, a lista vem igual.
+        pagina.route("**/*", lambda rota: rota.abort()
+                     if rota.request.resource_type in ("image", "font", "media")
+                     else rota.continue_())
+    return navegador, pagina
 
 
 def processar_links(links, abrir_ficha, con=None, limite=None, dormir=time.sleep,
@@ -1944,7 +1989,10 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
         if motivo:
             raise BloqueioDetectado(motivo)
         # Rola a lista de resultados com calma, como uma pessoa faria.
+        lista = pagina.locator("div[role=feed]")
         for _ in range(12):
+            if lista.count():
+                lista.first.hover()  # a roda so anda a lista com o mouse sobre ela
             pagina.mouse.wheel(0, 2400)
             pagina.wait_for_timeout(1200)
             if pagina.locator("text=Você chegou ao final da lista").count():
@@ -1954,13 +2002,22 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
         if motivo:
             raise BloqueioDetectado(motivo)
         da_lista = ler_lista_html(html_lista)[:limite]
+        if not da_lista and "/maps/place/" in html_lista:
+            # Tem empresa na pagina e o leitor nao entendeu: e falha, nao vazio.
+            raise ColetorIndisponivel(
+                "O Google mostrou empresas, mas o coletor não conseguiu ler. "
+                "Isso é falha do coletor, não falta de empresa.")
         if modo == "rápido":
             empresas = []
             for empresa in da_lista:
                 if con is not None and ja_existe(con, empresa):
                     continue
                 empresas.append(empresa)
-                if ao_coletar is not None:
+            # Instagram e e-mail vem do site da empresa, varios ao mesmo tempo.
+            with ThreadPoolExecutor(max_workers=10) as fila:
+                empresas = list(fila.map(enriquecer_do_site, empresas))
+            if ao_coletar is not None:
+                for empresa in empresas:
                     ao_coletar(empresa)
             return empresas
 
