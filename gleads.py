@@ -2342,8 +2342,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     aviso_html = '<p class="aviso">' + aviso + "</p>" if aviso else ""
     total_empresas = con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"]
     if total_empresas == 0:
-        aviso_html += ('<section class="painel"><h2>Web Scraping</h2>'
-                       "<p>Estado, cidade, bairro e nicho.</p></section>")
+        aviso_html += '<section class="painel"><h2>Web Scraping</h2></section>'
     from urllib.parse import urlencode
     filtro_qs = urlencode({k: v for k, v in
                            (("estado", estado), ("cidade", cidade), ("bairro", bairro), ("nicho", nicho)) if v})
@@ -2472,7 +2471,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<button type="submit">Enviar selecionados para o CRM</button>'
             + cartoes_base + "</form></section>")
     bases_html = ('<section class="painel"><h2>Bases oficiais</h2>'
-                  "<p>Postos, escolas e hospitais, separados.</p>"
+                  ""
                   '<form method="post" action="/base-atualizar">'
                   '<button type="submit">Atualizar bases</button></form>'
                   "</section>" + "".join(blocos_bases))
@@ -2647,7 +2646,7 @@ html{scroll-behavior:smooth}
 <header class="topo">""" + botao_planilha + """<h1>MAPro</h1><p class="sub">Web Scraping</p>
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
-<p class="sub">Melhor no computador. Seus dados ficam só neste computador.</p></header>
+</header>
 """ + aviso_html + """
 
 <form class="garimpo" id="formulario" method="post" action="/garimpar" novalidate>
@@ -2684,7 +2683,7 @@ html{scroll-behavior:smooth}
 </form>
 """ + aviso_agenda + tela_visual + """
 <section class="painel"><h2>CRM</h2>
-<p>Arraste para mudar de etapa.</p></section>
+</section>
 <main class="funil" id="funil">""" + colunas + """</main>
 """ + fora_html + agenda_html + relatorio_html + bases_html + ferramentas_html + lotes_html + """
 <script>
@@ -2754,7 +2753,7 @@ function carregarCidades(uf, manterCidade, depois){
     encherLista("listaCidades", cidades.map(function(c){ return c.nome; }));
     campoCidade.disabled=false;
     campoCidade.placeholder="digite e escolha a cidade de "+uf;
-    lugarRecado(cidades.length+" cidades de "+uf+" pelo IBGE"+(daGuarda?", guardadas neste navegador":"")+". Escolha a cidade e os bairros dela aparecem.");
+    lugarRecado("");
     if(manterCidade){ campoCidade.value=manterCidade; cidadeEscolhida=manterCidade; }
     aoMudarGarimpo();
     if(depois) depois();
@@ -2788,9 +2787,7 @@ function carregarBairros(manterBairro){
     bairrosDaCidade=bairros; encherLista("listaBairros", bairros);
     campoBairro.disabled=false;
     campoBairro.placeholder=bairros.length ? "digite e escolha o bairro, ou escreva o seu" : "escreva o bairro";
-    lugarRecado(bairros.length
-      ? bairros.length+" bairros conhecidos de "+cidade+" pelo OpenStreetMap"+(daGuarda?", guardados neste navegador":"")+". Bairro fora da lista: escreva no campo, sem travar."
-      : "Nenhum bairro conhecido de "+cidade+" na fonte aberta. Escreva o bairro no campo, sem travar.");
+    lugarRecado("");
     if(manterBairro) campoBairro.value=manterBairro;
     aoMudarGarimpo();
   }
@@ -2844,7 +2841,7 @@ function zerarCascata(){
   var campoBairro=document.getElementById("bairro");
   if(campoCidade){ campoCidade.disabled=true; campoCidade.placeholder="escolha o estado primeiro"; }
   if(campoBairro){ campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro"; }
-  lugarRecado("Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem.");
+  lugarRecado("");
 }
 function iniciarCascataLugares(){
   var campoEstado=document.getElementById("estado");

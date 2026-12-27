@@ -501,7 +501,7 @@ def main():
              and 'id="limparTudo"' in pagina_github
              and 'value="MG" selected' not in pagina_github
              and '<option value="">Escolha</option>' in pagina_github
-             and "Melhor no computador" in pagina_github
+             and "Melhor no computador" not in pagina_github
              and "Empresas de prova" not in pagina_completa
              and ">Limpar</button>" in pagina_completa)
     conferir("cartoes simples igual ao Google na pagina ativa",
@@ -537,11 +537,15 @@ def main():
                   'name="description"', 'role="tablist"', "ArrowRight"))
              and "--espaco-1" in pagina_completa
              and "prefers-reduced-motion" in pagina_completa)
-    conferir("menos e mais: topo enxuto e textos curtos",
+    conferir("tela limpa: sem texto explicativo na frente, fonte e privacidade na Ajuda",
              "Abrir no GitHub</a>" not in pagina_github.split("<main>")[0]
-             and "Melhor no computador" in pagina_github
-             and "Estado, cidade, bairro e nicho." in pagina_github
-             and "Arraste para mudar de etapa." in pagina_completa)
+             and all(x not in pagina_github and x not in pagina_completa for x in (
+                 "Melhor no computador", "bairros conhecidos",
+                 "Bairro fora da lista: escreva no campo, sem travar",
+                 "Arraste para mudar de etapa."))
+             and "Estado, cidade, bairro e nicho.</p>" not in pagina_github
+             and "Seus dados ficam só neste navegador.</p>" not in pagina_github.split("Ajuda")[0]
+             and "Fontes: IBGE" in pagina_github)
 
     # CNPJ na Receita: mascara, digito verificador, resultado guardado,
     # fontes lado a lado, divergencia, so ativa no funil, MEI separado
@@ -838,14 +842,15 @@ def main():
     pagina_github_uso = (Path(__file__).parent / "docs" / "index.html").read_text(
         encoding="utf-8")
     conferir("primeiro uso guiado na pagina e no aplicativo local",
-             "Estado, cidade, bairro e nicho." in pagina_github_uso
+             "Estado, cidade, bairro e nicho." not in pagina_github_uso
              and "1 Estado" in pagina_github_uso
              and "casarComBaseOficial" in pagina_github_uso
              and "confiança" in pagina_github_uso
              and "Data da base" in pagina_github_uso)
     con_zerado = gleads.conectar(Path(tempfile.mkdtemp()) / "zerado.db")
-    conferir("aplicativo zerado guia o primeiro uso",
-             "Estado, cidade, bairro e nicho." in gleads.pagina(con_zerado))
+    conferir("aplicativo zerado abre limpo, so titulo, campos e botao",
+             "Estado, cidade, bairro e nicho." not in gleads.pagina(con_zerado)
+             and "1 Estado" in gleads.pagina(con_zerado))
     con_zerado.close()
 
 
@@ -875,9 +880,10 @@ def main():
     conferir("trocar estado limpa cidade e bairro, trocar cidade limpa bairro",
              'campoCidade.value=""; campoBairro.value=""' in pagina_cascata
              and 'campoBairro.value=""; encherLista("listaBairros",[])' in pagina_cascata)
-    conferir("bairro fora da lista continua campo livre",
-             "Bairro fora da lista: escreva no campo" in pagina_cascata
-             and "sem travar" in pagina_cascata)
+    conferir("bairro fora da lista continua campo livre, aviso so na Ajuda",
+             "Bairro fora da lista: escreva no campo." in pagina_cascata
+             and "sem travar" not in pagina_cascata
+             and 'id="bairro"' in pagina_cascata)
     conferir("carregando e erro declarados sem inventar lista",
              "Buscando cidades..." in pagina_cascata
              and "Fonte fora do ar, tentei de novo. Digite a cidade." in pagina_cascata
@@ -979,8 +985,8 @@ def main():
                  "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
                  "mapro-garimpo", "salvarFoco", "Consulta guardada de volta",
                  "Seus dados ficam só neste navegador.")))
-    conferir("aviso de dados tambem no aplicativo local",
-             "Seus dados ficam só neste computador." in gleads.pagina(con))
+    conferir("aviso de dados fora da frente tambem no aplicativo local",
+             "Seus dados ficam só neste computador." not in gleads.pagina(con))
 
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
