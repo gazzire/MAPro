@@ -1067,10 +1067,12 @@ def main():
              and "Montar garimpo" not in pagina_nicho
              and "Montar garimpo" not in tela_nicho
              and ">Garimpo<" not in pagina_nicho)
-    conferir("botao de consulta sempre visivel, fixo embaixo nas duas telas",
-             "position:fixed;left:0;right:0;bottom:0" in pagina_nicho
+    conferir("botao de consulta ao lado do nicho, limpar discreto junto",
+             "form.garimpo .acoes{grid-column:3" in pagina_nicho
+             and "label.nicho-destaque{grid-column:1/3" in pagina_nicho
+             and pagina_nicho.index('id="nicho"') < pagina_nicho.index('id="montarGarimpo"') < pagina_nicho.index('id="limparTudo"')
              and "barra-consulta" in tela_nicho
-             and "position:fixed;left:0;right:0;bottom:0" in tela_nicho)
+             and tela_nicho.index('id="nicho"') < tela_nicho.index('id="montarGarimpo"'))
     conferir("fluido e limpo: transicao curta e movimento reduzido respeitado",
              "mapro-entra" in pagina_nicho and ".22s" in pagina_nicho
              and "prefers-reduced-motion" in pagina_nicho

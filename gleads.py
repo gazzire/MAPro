@@ -2733,7 +2733,7 @@ button,input,select,textarea{transition:border-color .18s ease,background .18s e
 button:active{transform:translateY(1px)}
 form.garimpo input:focus,form.garimpo select:focus{border-color:var(--destaque);box-shadow:0 0 0 3px var(--aviso-fundo);outline:none}
 html{scroll-behavior:smooth}
-.barra-consulta{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo);padding:12px 32px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)} body{padding-bottom:110px}
+.barra-consulta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1 1 260px;align-self:flex-end}.barra-consulta #montarGarimpo{flex:1;padding:15px 22px;font-size:18px;font-weight:800;border-radius:12px;white-space:nowrap}@media(max-width:900px){.barra-consulta{flex-basis:100%}.barra-consulta #montarGarimpo{width:100%}}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important;animation:none !important}}
 </style></head><body>
 <header class="topo">""" + botao_planilha + """<a class="marca" href="#formulario" aria-label="MAPro, voltar para a consulta"><h1>MAPro</h1><p class="sub">Web Scraping</p></a>
@@ -2750,12 +2750,12 @@ html{scroll-behavior:smooth}
 <datalist id="listaBairros"></datalist>
 <p class="sub" id="lugarRecado" aria-live="polite"></p>
 <label class="nicho-destaque">4 Nicho<input id="nicho" name="nicho" list="listaNichos" placeholder="O que procurar? gráfica" autocomplete="off" value=\"""" + esc(nicho) + """\"></label>
+<div class="barra-consulta"><button class="apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button><span id="recado" aria-live="polite"></span>
+<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button></div>
 <datalist id="listaNichos"><option value="gráfica"></option><option value="dentista"></option><option value="posto de gasolina"></option><option value="escola"></option><option value="hospital"></option><option value="restaurante"></option><option value="oficina"></option><option value="salão"></option><option value="padaria"></option><option value="farmácia"></option><option value="academia"></option><option value="pet shop"></option><option value="imobiliária"></option><option value="advocacia"></option><option value="contabilidade"></option><option value="clínica odontológica"></option><option value="clínica médica"></option><option value="loja de roupas"></option><option value="mercado"></option><option value="pizzaria"></option><option value="barbearia"></option><option value="auto elétrica"></option><option value="borracharia"></option><option value="vidraçaria"></option><option value="marcenaria"></option><option value="serralheria"></option><option value="escola particular"></option><option value="hospital filantrópico"></option><option value="posto bandeira branca"></option><option value="hotel"></option><option value="pousada"></option><option value="creche"></option><option value="veterinária"></option><option value="ótica"></option><option value="papelaria"></option></datalist>
 <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
 <label>Oferta<input name="oferta" placeholder="site e marketing"></label>
 <label>Modo<select name="modo"><option value="detalhado">Detalhado</option><option value="rapido">Rápido</option></select></label>
-<div class="barra-consulta"><button class="apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button><span id="recado" aria-live="polite"></span>
-<button class="secundario" type="submit" formaction="/limpar" formnovalidate>Limpar</button></div>
 </form>
 <script>document.getElementById("estado").value=\"""" + esc(estado) + """\";document.getElementById("cidade").disabled=!document.getElementById("estado").value;document.getElementById("bairro").disabled=!document.getElementById("cidade").value;</script><form class="garimpo" method="get" action="/" id="filtrosEmpresas\"""" + filtros_oculto + """>
 <label>Estado<input name="estado" value=\"""" + estado + """\"></label>
