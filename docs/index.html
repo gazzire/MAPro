@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="dark light">
 <meta name="description" content="MAPro: garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
 <meta name="theme-color" content="#0c0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <script>
 (function(){
   var tema = null;
@@ -133,6 +136,13 @@
   footer{color:var(--suave);font-size:14px;padding:0 32px 36px;max-width:1280px;margin:0 auto;font-style:italic}
   footer a{color:var(--azul)}
   body.grande{font-size:19px} body.grande .bloco,body.grande .mini{font-size:17px} body.grande .cartao h2{font-size:34px}
+  form.garimpo #lugarRecado{grid-column:1/-1;margin:0;min-height:20px}
+  form.garimpo label.nicho-destaque{grid-column:span 2;color:var(--destaque);font-weight:800;font-size:15px}
+  form.garimpo label.nicho-destaque input{border:2.5px solid var(--destaque);padding:19px 18px;font-size:21px;font-weight:700;background:var(--painel2)}
+  .sugestoes-nicho{grid-column:span 2;display:flex;flex-wrap:wrap;gap:8px;align-content:center}
+  .sugestoes-nicho button{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:9px 15px;font-size:14.5px;cursor:pointer}
+  .sugestoes-nicho button:hover,.sugestoes-nicho button.ativo{border-color:var(--destaque);color:var(--destaque);font-weight:800}
+  .botao.forte.apagado{background:var(--painel2);color:var(--suave);border-color:var(--linha-forte)}
   @media (max-width:900px){
     header{padding:24px 18px 14px} header h1{font-size:40px}
     main{padding:4px 18px 44px}
@@ -146,7 +156,40 @@
     .cartao h2{font-size:25px}
     footer{padding:0 18px 30px}
   }
-  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr 1fr;gap:14px} form.garimpo label:nth-of-type(5){grid-column:1/-1} }
+  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr 1fr;gap:14px} form.garimpo label.nicho-destaque,.sugestoes-nicho{grid-column:1/-1} }
+
+
+  /* Fluido e limpo: transicao curta, sem piscar, sem disputar atencao */
+  [data-aba]:not([hidden]){animation:mapro-entra .22s ease-out}
+  @keyframes mapro-entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .abas button,.botao,.sugestoes-nicho button,.pilula{transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease}
+  .botao:active,.sugestoes-nicho button:active{transform:translateY(1px)}
+  form.garimpo input,form.garimpo select,.filtros input,.filtros select{transition:border-color .18s ease,box-shadow .18s ease}
+  form.garimpo input:focus,form.garimpo select:focus{border-color:var(--destaque);box-shadow:0 0 0 3px var(--aviso-fundo);outline:none}
+  .empresa{transition:border-color .18s ease}
+  html{scroll-behavior:smooth}
+  /* Menu inteiro a esquerda no computador, faixa curta no celular */
+  @media (min-width:901px){
+    body{padding-left:248px}
+    header{position:fixed;left:0;top:0;bottom:0;width:248px;max-width:none;margin:0;
+      padding:28px 22px 22px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;
+      justify-content:flex-start;gap:18px;background:var(--painel);border-right:1px solid var(--linha);z-index:30}
+    header h1{font-size:38px}
+    header>div:last-child{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+    header>div:last-child .botao{width:100%}
+    .abas{position:fixed;left:0;top:150px;width:248px;margin:0;padding:10px 14px;
+      flex-direction:column;flex-wrap:nowrap;gap:4px;background:none;border:none;z-index:31}
+    .abas button{text-align:left;padding:12px 14px;font-size:17px;border-bottom:none;border-left:3px solid transparent;border-radius:10px}
+    .abas button.ativa{border-left-color:var(--destaque);border-bottom:none;border-radius:10px}
+    main{max-width:1180px;margin:0 auto;padding:28px 40px 56px}
+    footer{margin-left:0;max-width:1180px;padding-left:40px}
+    .aviso-simples{margin-top:4px}
+  }
+  @media (max-width:900px){
+    header{padding:16px 18px 6px;align-items:center}
+    header h1{font-size:32px} header p{margin-top:2px;font-size:15px}
+    .abas{margin:10px 0 18px}
+  }
   @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style>
 </head>
@@ -166,7 +209,7 @@
 
   <nav class="abas" id="abas" role="tablist" aria-label="Abas do MAPro">
     <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Garimpo</button>
-    <button type="button" data-ir="mapa" role="tab" aria-selected="false">Mapa e empresas</button>
+    <button type="button" data-ir="mapa" role="tab" aria-selected="false">Empresas</button>
     <button type="button" data-ir="crm" role="tab" aria-selected="false">CRM</button>
     <button type="button" data-ir="bases" role="tab" aria-selected="false">Bases oficiais</button>
     <button type="button" data-ir="agenda" role="tab" aria-selected="false">Agenda</button>
@@ -178,15 +221,17 @@
     <p class="sub" id="primeiroUso">Estado, cidade, bairro e nicho.</p>
     <form class="garimpo" id="formulario" novalidate>
       <label>CEP<input id="cepLugar" inputmode="numeric" placeholder="30140-071" autocomplete="off"></label>
-      <label>1 Estado<select id="estado" required><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
-      <label>2 Cidade<input id="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled required></label>
-      <label>3 Bairro<input id="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled required></label>
+      <label>1 Estado<select id="estado"><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
+      <label>2 Cidade<input id="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled></label>
+      <label>3 Bairro<input id="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled></label>
       <datalist id="listaCidades"></datalist>
       <datalist id="listaBairros"></datalist>
       <p class="sub" id="lugarRecado" aria-live="polite"></p>
-      <label>4 Nicho<input id="nicho" placeholder="gráfica"></label>
+      <label class="nicho-destaque">4 Nicho<input id="nicho" list="listaNichos" placeholder="O que procurar? gráfica" autocomplete="off"></label>
+      <datalist id="listaNichos"><option value="gráfica"></option><option value="dentista"></option><option value="posto de gasolina"></option><option value="escola"></option><option value="hospital"></option><option value="restaurante"></option><option value="oficina"></option><option value="salão"></option><option value="padaria"></option><option value="farmácia"></option><option value="academia"></option><option value="pet shop"></option><option value="imobiliária"></option><option value="advocacia"></option><option value="contabilidade"></option><option value="clínica odontológica"></option><option value="clínica médica"></option><option value="loja de roupas"></option><option value="mercado"></option><option value="pizzaria"></option><option value="barbearia"></option><option value="auto elétrica"></option><option value="borracharia"></option><option value="vidraçaria"></option><option value="marcenaria"></option><option value="serralheria"></option><option value="escola particular"></option><option value="hospital filantrópico"></option><option value="posto bandeira branca"></option><option value="hotel"></option><option value="pousada"></option><option value="creche"></option><option value="veterinária"></option><option value="ótica"></option><option value="papelaria"></option></datalist>
+      <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
       <div class="acoes">
-        <button class="botao forte" type="submit">Montar garimpo</button>
+        <button class="botao forte apagado" id="montarGarimpo" type="submit" aria-disabled="true">Falta estado</button>
         <button class="botao discreto" type="button" id="carregarProva">Empresas de prova</button>
         <button class="botao discreto" type="button" id="limparTudo">Limpar</button>
         <span id="recado"></span>
@@ -335,6 +380,11 @@ try {
   if(guardadas && guardadas.length) EMPRESAS = guardadas;
 } catch(err){}
 var selecionadas = {};
+try{ selecionadas = JSON.parse(localStorage.getItem("mapro-selecionadas") || "{}") || {}; }catch(err){ selecionadas = {}; }
+var selecionadasBases = {};
+try{ selecionadasBases = JSON.parse(localStorage.getItem("mapro-selecionadas-bases") || "{}") || {}; }catch(err){ selecionadasBases = {}; }
+function salvarSelecionadas(){ try{ localStorage.setItem("mapro-selecionadas", JSON.stringify(selecionadas)); }catch(err){} }
+function salvarSelecionadasBases(){ try{ localStorage.setItem("mapro-selecionadas-bases", JSON.stringify(selecionadasBases)); }catch(err){} }
 function noCrm(e){ return e.noCrm !== false; }
 function enviarSelecionadasParaCrm(){
   var enviadas=0, jaEstavam=0;
@@ -344,7 +394,7 @@ function enviarSelecionadasParaCrm(){
     e.noCrm=true; enviadas++;
     registrarHistorico(e, "Selecionada e enviada para o CRM: nasceu no funil.");
   });
-  selecionadas={};
+  selecionadas={}; salvarSelecionadas();
   salvarEmpresas(); desenharTudo();
   var recado=document.getElementById("escolhaRecado");
   if(recado) recado.textContent=enviadas+" selecionados entraram no CRM. "
@@ -357,6 +407,80 @@ try {
   if(focoGuardado && focoGuardado.estado) foco = focoGuardado;
 } catch(err){}
 function salvarFoco(){ try{ localStorage.setItem("mapro-garimpo", JSON.stringify(foco)); }catch(err){} }
+function buscarComTentativa(url, opcoes, tentativas){
+  opcoes = opcoes || {}; tentativas = tentativas || 3;
+  function tentar(restam){
+    var controle = ("AbortController" in window) ? new AbortController() : null;
+    var copia = {}; for(var k in opcoes) copia[k]=opcoes[k];
+    if(controle) copia.signal = controle.signal;
+    var relogio = controle ? setTimeout(function(){ controle.abort(); }, 12000) : null;
+    return fetch(url, copia).then(function(resp){
+      if(relogio) clearTimeout(relogio);
+      if(resp.status >= 500 && restam > 1) throw new Error("fonte");
+      return resp;
+    }).catch(function(erro){
+      if(relogio) clearTimeout(relogio);
+      if(restam <= 1) throw erro;
+      return new Promise(function(resolve){ setTimeout(resolve, 500*(tentativas-restam+1)); })
+        .then(function(){ return tentar(restam-1); });
+    });
+  }
+  return tentar(tentativas);
+}
+function desenharSeguro(nome, funcao){
+  try{ funcao(); }catch(err){
+    try{ console.warn("MAPro: aba "+nome+" falhou, as outras continuam.", err); }catch(e){}
+  }
+}
+function camposGarimpo(){
+  return {cep:document.getElementById("cepLugar"), estado:document.getElementById("estado"),
+    cidade:document.getElementById("cidade"), bairro:document.getElementById("bairro"),
+    nicho:document.getElementById("nicho")};
+}
+function salvarRascunho(){
+  var c=camposGarimpo(); if(!c.estado) return;
+  try{ localStorage.setItem("mapro-rascunho", JSON.stringify({
+    cep:c.cep?c.cep.value:"", estado:c.estado.value, cidade:c.cidade.value,
+    bairro:c.bairro.value, nicho:c.nicho.value})); }catch(err){}
+}
+function atualizarBotaoGarimpo(){
+  var c=camposGarimpo(), botao=document.getElementById("montarGarimpo");
+  if(!botao || !c.estado) return;
+  var ordem=[["estado",c.estado.value],["cidade",c.cidade.value],
+             ["bairro",c.bairro.value],["nicho",c.nicho.value]];
+  var falta=null;
+  ordem.forEach(function(par){ if(!falta && !String(par[1]||"").trim()) falta=par[0]; });
+  botao.textContent = falta ? "Falta "+falta : "Montar garimpo";
+  botao.classList.toggle("apagado", !!falta);
+  botao.setAttribute("aria-disabled", falta ? "true" : "false");
+  var guia=document.getElementById("primeiroUso");
+  if(guia) guia.textContent = falta ? "Estado, cidade, bairro e nicho." : "Pronto para montar.";
+  document.querySelectorAll("[data-nicho-sugestao]").forEach(function(chip){
+    chip.classList.toggle("ativo", normalizar(chip.getAttribute("data-nicho-sugestao"))===normalizar(c.nicho.value));
+  });
+}
+function aoMudarGarimpo(){ salvarRascunho(); atualizarBotaoGarimpo(); }
+function restaurarRascunho(){
+  var r=null;
+  try{ r=JSON.parse(localStorage.getItem("mapro-rascunho") || "null"); }catch(err){}
+  var base = (r && (r.estado||r.cidade||r.bairro||r.nicho||r.cep)) ? r
+    : (foco.estado ? {cep:"",estado:foco.estado,cidade:foco.cidade,bairro:foco.bairro,nicho:foco.nicho} : null);
+  if(!base){ atualizarBotaoGarimpo(); return; }
+  var c=camposGarimpo();
+  if(c.cep) c.cep.value=base.cep||"";
+  if(c.nicho) c.nicho.value=base.nicho||"";
+  if(base.estado && typeof sincronizarCascata==="function")
+    sincronizarCascata(base.estado, base.cidade||"", base.bairro||"");
+  else { c.estado.value=base.estado||""; c.cidade.value=base.cidade||""; c.bairro.value=base.bairro||""; }
+  if(base.estado && base.cidade && base.bairro && base.nicho){
+    foco={estado:base.estado,cidade:base.cidade,bairro:base.bairro.split(",")[0].trim(),nicho:base.nicho};
+    definirMapa("https://www.google.com/maps?q="+encodeURIComponent(foco.bairro+", "+foco.cidade+", "+foco.estado)+"&output=embed");
+    document.getElementById("mapaTitulo").textContent=foco.bairro+", "+foco.cidade+", "+foco.estado;
+    var recado=document.getElementById("recado");
+    if(recado) recado.textContent="Garimpo guardado de volta: "+foco.nicho+" em "+foco.bairro+", "+foco.cidade+", "+foco.estado+".";
+  }
+  atualizarBotaoGarimpo();
+}
 
 function siteDeVerdade(site){
   if(!site) return false;
@@ -472,12 +596,15 @@ function consultarCnpj(id, cnpjDireto){
   }
   e.cnpj = mascaraCnpj(valor); e.receitaErro = "Consultando a Receita...";
   salvarEmpresas(); desenharTudo();
-  fetch("https://brasilapi.com.br/api/cnpj/v1/"+soDigitos(valor))
-    .then(function(resp){
-      if(resp.status===404) throw new Error("nao-achado");
-      if(!resp.ok) throw new Error("fonte");
-      return resp.json();
-    })
+  var chaveCnpj="mapro-cnpj-"+soDigitos(valor);
+  var cnpjGuardado=guardaLocal(chaveCnpj);
+  (cnpjGuardado ? Promise.resolve(cnpjGuardado)
+    : buscarComTentativa("https://brasilapi.com.br/api/cnpj/v1/"+soDigitos(valor))
+      .then(function(resp){
+        if(resp.status===404) throw new Error("nao-achado");
+        if(!resp.ok) throw new Error("fonte");
+        return resp.json();
+      }).then(function(d){ guardaLocal(chaveCnpj, d); return d; }))
     .then(function(d){
       if(!d || !d.razao_social) throw new Error("nao-achado");
       function titulo(t){ return String(t||"").toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();}); }
@@ -509,7 +636,7 @@ function consultarCnpj(id, cnpjDireto){
     .catch(function(erro){
       e.receitaErro = erro.message==="nao-achado"
         ? "CNPJ não achado na base aberta da Receita. Confira o número."
-        : "Não deu para consultar a Receita agora (rede ou fonte fora do ar). Nada foi inventado, tente de novo daqui a pouco.";
+        : "Receita fora do ar. Tentei de novo e não deu. Nada foi inventado, tente de novo daqui a pouco.";
       salvarEmpresas(); desenharTudo();
     });
 }
@@ -523,8 +650,11 @@ function conferirCepEmpresa(e){
       motivo:"empresa sem CEP na Receita: lugar não conferido"};
     salvarEmpresas(); desenharTudo(); return;
   }
-  fetch("https://viacep.com.br/ws/"+cep+"/json/")
-    .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+  var cepGuardado=guardaLocal("mapro-cep-"+cep);
+  (cepGuardado ? Promise.resolve(cepGuardado)
+    : buscarComTentativa("https://viacep.com.br/ws/"+cep+"/json/")
+      .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+      .then(function(d){ if(d && !d.erro) guardaLocal("mapro-cep-"+cep, d); return d; }))
     .then(function(d){
       if(!d || d.erro) throw new Error("nao-achado");
       var bairroCep = d.bairro||"";
@@ -543,7 +673,7 @@ function conferirCepEmpresa(e){
     .catch(function(){
       e.lugar = {conferido:false, bairroReceita:bairroReceita, bairroCep:"",
         bairroTrabalho:e.bairro||bairroReceita, divergencia:false,
-        motivo:"CEP não conferido agora: lugar não conferido"};
+        motivo:"CEP fora do ar, tentei de novo: lugar não conferido"};
       salvarEmpresas(); desenharTudo();
     });
 }
@@ -581,16 +711,7 @@ function mudarEtapa(id, novaEtapa){
   if(antiga === novaEtapa) return;
   guardarEtapa(id, novaEtapa);
   registrarHistorico(e, "Mudou de " + antiga + " para " + novaEtapa + " no CRM.");
-  if(foco.estado){
-  sincronizarCascata(foco.estado, foco.cidade, foco.bairro);
-  document.getElementById("nicho").value = foco.nicho;
-  definirMapa( "https://www.google.com/maps?q="
-    + encodeURIComponent(foco.bairro+", "+foco.cidade+", "+foco.estado) + "&output=embed");
-  document.getElementById("mapaTitulo").textContent = foco.bairro+", "+foco.cidade+", "+foco.estado;
-  document.getElementById("recado").textContent = "Garimpo guardado de volta: "
-    + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + ".";
-}
-desenharTudo();
+  desenharTudo();
 }
 function etapaDe(e){ return e.etapa || etapasGuardadas()[e.id] || "Novo"; }
 function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -800,7 +921,13 @@ function desenharFora(){
           +" | fora do funil e da abordagem, só entra empresa ativa</li>";
       }).join("") + "</ul>";
 }
-function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharFora(); desenharAgenda(); desenharRelatorio(); }
+function desenharTudo(){
+  desenharSeguro("empresas", desenharEmpresas);
+  desenharSeguro("crm", desenharFunil);
+  desenharSeguro("fora", desenharFora);
+  desenharSeguro("agenda", desenharAgenda);
+  desenharSeguro("relatorio", desenharRelatorio);
+}
 function desenharEmpresas(){
   document.getElementById("tituloEmpresas").textContent = foco.nicho
     ? "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado
@@ -841,6 +968,7 @@ function desenharEmpresas(){
     caixaSel.addEventListener("change", function(){
       if(caixaSel.checked) selecionadas[caixaSel.getAttribute("data-escolha")]=true;
       else delete selecionadas[caixaSel.getAttribute("data-escolha")];
+      salvarSelecionadas();
       var contador=document.getElementById("contadorEscolha");
       var n=Object.keys(selecionadas).length;
       if(contador) contador.textContent=n+(n===1?" selecionado":" selecionados");
@@ -849,7 +977,7 @@ function desenharEmpresas(){
   var botaoTodos=document.getElementById("selecionarFiltrados");
   if(botaoTodos) botaoTodos.addEventListener("click", function(){
     lista.forEach(function(e){ if(!noCrm(e)) selecionadas[e.id]=true; });
-    desenharEmpresas();
+    salvarSelecionadas(); desenharEmpresas();
   });
   var botaoEnviar=document.getElementById("enviarSelecionados");
   if(botaoEnviar) botaoEnviar.addEventListener("click", enviarSelecionadasParaCrm);
@@ -1017,12 +1145,13 @@ function carregarCidades(uf, manterCidade, depois){
     campoCidade.placeholder="digite e escolha a cidade de "+uf;
     lugarRecado(cidades.length+" cidades.");
     if(manterCidade){ campoCidade.value=manterCidade; cidadeEscolhida=manterCidade; }
+    aoMudarGarimpo();
     if(depois) depois();
   }
   if(guardadas && guardadas.length){ aplicar(guardadas, true); return; }
-  campoCidade.disabled=true; campoCidade.placeholder="buscando cidades de "+uf+"...";
+  campoCidade.disabled=false; campoCidade.placeholder="buscando cidades de "+uf+", ou digite";
   lugarRecado("Buscando cidades...");
-  fetch("https://servicodados.ibge.gov.br/api/v1/localidades/estados/"+uf+"/municipios?orderBy=nome")
+  buscarComTentativa("https://servicodados.ibge.gov.br/api/v1/localidades/estados/"+uf+"/municipios?orderBy=nome")
     .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
     .then(function(dados){
       var cidades=(dados||[]).filter(function(x){ return x && x.nome; })
@@ -1033,7 +1162,7 @@ function carregarCidades(uf, manterCidade, depois){
     .catch(function(){
       cidadesDoEstado=[]; encherLista("listaCidades",[]);
       campoCidade.disabled=false; campoCidade.placeholder="digite a cidade";
-      lugarRecado("Sem lista agora. Digite a cidade.");
+      lugarRecado("Fonte fora do ar, tentei de novo. Digite a cidade.");
       if(depois) depois();
     });
 }
@@ -1052,14 +1181,15 @@ function carregarBairros(manterBairro){
       ? bairros.length+" bairros conhecidos de "+cidade+" pelo OpenStreetMap"+(daGuarda?", guardados neste navegador":"")+". Bairro fora da lista: escreva no campo, sem travar."
       : "Nenhum bairro conhecido de "+cidade+" na fonte aberta. Escreva o bairro no campo, sem travar.");
     if(manterBairro) campoBairro.value=manterBairro;
+    aoMudarGarimpo();
   }
   if(guardados && guardados.length){ aplicar(guardados, true); return; }
-  campoBairro.disabled=true; campoBairro.placeholder="buscando bairros de "+cidade+"...";
+  campoBairro.disabled=false; campoBairro.placeholder="buscando bairros, ou digite";
   lugarRecado("Buscando bairros...");
   var consulta='[out:json][timeout:25];area["name"="'+cidade.replace(/"/g,"")+'"]["admin_level"="8"]->.a;'
     +'(node["place"~"suburb|neighbourhood"](area.a);way["place"~"suburb|neighbourhood"](area.a);'
     +'relation["place"~"suburb|neighbourhood"](area.a););out tags;';
-  fetch("https://overpass-api.de/api/interpreter", {method:"POST",
+  buscarComTentativa("https://overpass-api.de/api/interpreter", {method:"POST",
       headers:{"Content-Type":"application/x-www-form-urlencoded"},
       body:"data="+encodeURIComponent(consulta)})
     .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
@@ -1076,7 +1206,7 @@ function carregarBairros(manterBairro){
     .catch(function(){
       bairrosDaCidade=[]; encherLista("listaBairros",[]);
       campoBairro.disabled=false; campoBairro.placeholder="escreva o bairro";
-      lugarRecado("Sem lista agora. Digite o bairro.");
+      lugarRecado("Fonte fora do ar, tentei de novo. Digite o bairro.");
       if(manterBairro) campoBairro.value=manterBairro;
     });
 }
@@ -1110,8 +1240,11 @@ function preencherPorCep(cep){
   var digitos=String(cep||"").replace(/\D/g,"");
   if(digitos.length!==8) return;
   lugarRecado("Conferindo o CEP "+digitos.slice(0,5)+"-"+digitos.slice(5)+"...");
-  fetch("https://viacep.com.br/ws/"+digitos+"/json/")
-    .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+  var cepGuardado=guardaLocal("mapro-cep-"+digitos);
+  (cepGuardado ? Promise.resolve(cepGuardado)
+    : buscarComTentativa("https://viacep.com.br/ws/"+digitos+"/json/")
+      .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
+      .then(function(d){ if(d && !d.erro) guardaLocal("mapro-cep-"+digitos, d); return d; }))
     .then(function(d){
       if(!d || d.erro) throw new Error("nao-achado");
       var uf=String(d.uf||"").toUpperCase(), cidade=d.localidade||"", bairro=d.bairro||"";
@@ -1121,12 +1254,13 @@ function preencherPorCep(cep){
         carregarBairros(bairro);
         document.getElementById("bairro").value=bairro;
         lugarRecado("CEP conferido: "+(d.logradouro||"")+", bairro "+bairro+", "+cidade+", "+uf+". Estado, cidade e bairro preenchidos pelo CEP.");
+        aoMudarGarimpo();
       });
     })
     .catch(function(erro){
       lugarRecado(erro.message==="nao-achado"
         ? "CEP não achado. Lugar não conferido, confira o número ou escolha estado, cidade e bairro na mão."
-        : "Não deu para conferir o CEP agora. Lugar não conferido, nada foi inventado.");
+        : "CEP fora do ar, tentei de novo. Lugar não conferido, nada foi inventado.");
     });
 }
 
@@ -1150,7 +1284,7 @@ function iniciarCascataLugares(){
   var campoBairro=document.getElementById("bairro");
   var campoCep=document.getElementById("cepLugar");
   if(!campoEstado || !campoCidade || !campoBairro) return;
-  campoEstado.addEventListener("change", function(){
+  campoEstado.addEventListener("change", function(){ aoMudarGarimpo();
     campoCidade.value=""; campoBairro.value=""; cidadeEscolhida="";
     encherLista("listaBairros",[]); bairrosDaCidade=[];
     campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro";
@@ -1167,17 +1301,33 @@ function iniciarCascataLugares(){
       campoCidade.value=daLista; cidadeEscolhida=daLista;
       carregarBairros("");
     } else if(valor && !cidadesDoEstado.length){
-      cidadeEscolhida=valor; carregarBairros("");
+      cidadeEscolhida=valor;
+      document.getElementById("bairro").disabled=false;
+      carregarBairros("");
     }
   }
   campoCidade.addEventListener("change", aoEscolherCidade);
-  campoCidade.addEventListener("input", function(){
+  campoCidade.addEventListener("input", function(){ aoMudarGarimpo();
     if(cidadeDaLista(campoCidade.value.trim())) aoEscolherCidade();
     else if(normalizarLugar(campoCidade.value)!==normalizarLugar(cidadeEscolhida)){
       campoBairro.value=""; cidadeEscolhida="";
+      if(campoCidade.value.trim() && !cidadesDoEstado.length){
+        cidadeEscolhida=campoCidade.value.trim(); campoBairro.disabled=false;
+      }
     }
   });
-  if(campoCep) campoCep.addEventListener("input", function(){
+  campoBairro.addEventListener("input", aoMudarGarimpo);
+  campoBairro.addEventListener("change", aoMudarGarimpo);
+  var campoNicho=document.getElementById("nicho");
+  if(campoNicho){ campoNicho.addEventListener("input", aoMudarGarimpo);
+    campoNicho.addEventListener("change", aoMudarGarimpo); }
+  document.querySelectorAll("[data-nicho-sugestao]").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      if(campoNicho){ campoNicho.value=chip.getAttribute("data-nicho-sugestao"); campoNicho.focus(); }
+      aoMudarGarimpo();
+    });
+  });
+  if(campoCep) campoCep.addEventListener("input", function(){ aoMudarGarimpo();
     var d=campoCep.value.replace(/\D/g,"").slice(0,8);
     campoCep.value=d.length>5 ? d.slice(0,5)+"-"+d.slice(5) : d;
     if(d.length===8) preencherPorCep(d);
@@ -1204,12 +1354,13 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
   }
   if(faltando.length){
     recado.className = "erro";
-    recado.textContent = "Falta: " + faltando.join(", ") + ".";
+    recado.textContent = "Falta "+faltando[0]+"."; atualizarBotaoGarimpo();
+    document.getElementById(faltando[0]).focus();
     document.getElementById("fila").innerHTML = "";
     return;
   }
   foco = {estado:estado, cidade:cidade, bairro:bairros[0], nicho:nicho};
-  salvarFoco();
+  salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
   if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
   recado.textContent = "Garimpo montado: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
@@ -1237,9 +1388,14 @@ document.getElementById("baixar").addEventListener("click", function(){
 
 var fEtapa = document.getElementById("fEtapa");
 ETAPAS.forEach(function(etapa){ var op=document.createElement("option"); op.textContent=etapa; fEtapa.appendChild(op); });
+var relogioFiltro=null;
+function desenharEmpresasSemTravar(){
+  clearTimeout(relogioFiltro);
+  relogioFiltro=setTimeout(function(){ desenharSeguro("empresas", desenharEmpresas); },120);
+}
 ["fBusca","fEtapa","fSite","fInstagram","fWhatsApp","fPorte","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
-  document.getElementById(id).addEventListener("input", desenharEmpresas);
-  document.getElementById(id).addEventListener("change", desenharEmpresas);
+  document.getElementById(id).addEventListener("input", desenharEmpresasSemTravar);
+  document.getElementById(id).addEventListener("change", desenharEmpresasSemTravar);
 });
 function aplicarTema(tema, guardar){
   document.documentElement.setAttribute("data-tema", tema);
@@ -1315,7 +1471,7 @@ document.getElementById("guardarModelo").addEventListener("click", function(){
 document.getElementById("atualizacao").addEventListener("click", function(){
   var recado = document.getElementById("atualizacaoRecado");
   recado.textContent = "Conferindo...";
-  fetch("https://raw.githubusercontent.com/gazzire/MAPro/main/gleads.py")
+  buscarComTentativa("https://raw.githubusercontent.com/gazzire/MAPro/main/gleads.py")
     .then(function(r){ return r.text(); })
     .then(function(texto){
       var m = texto.match(/VERSAO\s*=\s*"([0-9.]+)"/);
@@ -1336,14 +1492,15 @@ document.getElementById("carregarProva").addEventListener("click", function(){
   sincronizarCascata("MG", "Belo Horizonte", "Savassi");
   document.getElementById("nicho").value = "clínica odontológica";
   foco = {estado:"MG", cidade:"Belo Horizonte", bairro:"Savassi", nicho:"clínica odontológica"};
-  salvarFoco();
+  salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
   definirMapa( "https://www.google.com/maps?q=" + encodeURIComponent("Savassi, Belo Horizonte, MG") + "&output=embed");
   document.getElementById("mapaTitulo").textContent = "Savassi, Belo Horizonte, MG (prova)";
   desenharTudo();
   mostrarAba("mapa");
 });
 document.getElementById("limparTudo").addEventListener("click", function(){
-  EMPRESAS = [];
+  EMPRESAS = []; selecionadas={}; selecionadasBases={};
+  salvarSelecionadas(); salvarSelecionadasBases();
   foco = {estado:"", cidade:"", bairro:"", nicho:""};
   ["estado","cidade","bairro","nicho"].forEach(function(id){ document.getElementById(id).value = ""; });
   zerarCascata();
@@ -1352,13 +1509,16 @@ document.getElementById("limparTudo").addEventListener("click", function(){
     localStorage.removeItem("mapro-etapas");
     localStorage.removeItem("mapro-garimpo");
     localStorage.removeItem("mapro-bases-oficiais");
+    localStorage.removeItem("mapro-rascunho");
+    localStorage.removeItem("mapro-selecionadas");
+    localStorage.removeItem("mapro-selecionadas-bases");
     BASES = {postos:[],escolas:[],hospitais:[]}; desenharBases();
   }catch(err){}
   definirMapa("about:blank");
   document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.";
   document.getElementById("fila").innerHTML = "";
   document.getElementById("recado").textContent = "Tudo limpo. O MAPro voltou ao zerado.";
-  desenharTudo();
+  desenharTudo(); atualizarBotaoGarimpo();
   mostrarAba("garimpo");
 });
 /* Bases oficiais separadas: postos ANP, escolas Inep, hospitais CNES. */
@@ -1519,7 +1679,7 @@ function desenharBases(){
       var caixaBase=jaNoCrm
         ? '<label class="escolha"><input type="checkbox" checked disabled> Já está no CRM</label>'
         : '<label class="escolha"><input type="checkbox" class="caixa-base" data-base-escolha="'+setor
-          +'" data-codigo="'+esc(x.codigo)+'"> Selecionar para o CRM</label>';
+          +'" data-codigo="'+esc(x.codigo)+'"'+(selecionadasBases[setor+"|"+x.codigo]?" checked":"")+'> Selecionar para o CRM</label>';
       return '<article class="empresa">'+caixaBase+'<h3>'+esc(x.nome)+
         ' <span class="selo prova">'+esc(x.grupo)+'</span></h3>'+
         '<div class="linha-local">'+esc([x.endereco,x.bairro,x.cidade,x.estado].filter(Boolean).join(", "))+'</div>'+
@@ -1543,7 +1703,7 @@ function desenharBases(){
       '<button class="botao" type="button" data-base-importar="'+setor+'">Importar sem misturar</button> '+
       '<span id="baseRecado-'+setor+'"></span></details>'
       + '<div class="barra-escolha"><p class="sub">'
-      + '<strong data-contador-base="'+setor+'">0 selecionados</strong></p>'
+      + '<strong data-contador-base="'+setor+'">'+Object.keys(selecionadasBases).filter(function(k){return k.indexOf(setor+"|")===0;}).length+' selecionados</strong></p>'
       + '<button class="botao" type="button" data-base-todos="'+setor+'">Selecionar todos os filtrados</button> '
       + '<button class="botao forte" type="button" data-base-enviar="'+setor+'">Enviar selecionados para o CRM</button></div>'
       + cartoes+'</section>';
@@ -1556,6 +1716,9 @@ function desenharBases(){
   alvo.querySelectorAll("[data-base-escolha]").forEach(function(caixaSel){
     caixaSel.addEventListener("change", function(){
       var setor=caixaSel.getAttribute("data-base-escolha");
+      var chave=setor+"|"+caixaSel.getAttribute("data-codigo");
+      if(caixaSel.checked) selecionadasBases[chave]=true; else delete selecionadasBases[chave];
+      salvarSelecionadasBases();
       var n=alvo.querySelectorAll('[data-base-escolha="'+setor+'"]:checked').length;
       var contador=alvo.querySelector('[data-contador-base="'+setor+'"]');
       if(contador) contador.textContent=n+(n===1?" selecionado":" selecionados");
@@ -1564,7 +1727,9 @@ function desenharBases(){
   alvo.querySelectorAll("[data-base-todos]").forEach(function(botao){
     botao.addEventListener("click", function(){
       var setor=botao.getAttribute("data-base-todos");
-      alvo.querySelectorAll('[data-base-escolha="'+setor+'"]').forEach(function(c){ c.checked=true; });
+      alvo.querySelectorAll('[data-base-escolha="'+setor+'"]').forEach(function(c){ c.checked=true;
+        selecionadasBases[setor+"|"+c.getAttribute("data-codigo")]=true; });
+      salvarSelecionadasBases();
       var n=alvo.querySelectorAll('[data-base-escolha="'+setor+'"]:checked').length;
       var contador=alvo.querySelector('[data-contador-base="'+setor+'"]');
       if(contador) contador.textContent=n+(n===1?" selecionado":" selecionados");
@@ -1577,7 +1742,9 @@ function desenharBases(){
       alvo.querySelectorAll('[data-base-escolha="'+setor+'"]:checked').forEach(function(c){
         if(entrarBaseNoCrm(setor, c.getAttribute("data-codigo"))) enviadas++;
         else jaEstavam++;
+        delete selecionadasBases[setor+"|"+c.getAttribute("data-codigo")];
       });
+      salvarSelecionadasBases();
       desenharBases();
       var recado=document.getElementById("baseRecado-"+setor);
       if(recado) recado.textContent=enviadas+" selecionados entraram no CRM. "
@@ -1633,22 +1800,21 @@ function dataDaBase(setor){
   try{ var meta=JSON.parse(localStorage.getItem("mapro-bases-meta")||"{}");
     return meta[setor]||""; }catch(err){ return ""; }
 }
-["estado","cidade","bairro","nicho"].forEach(function(id){
+["estado","cidade","bairro","nicho","cepLugar"].forEach(function(id){
   var campo=document.getElementById(id);
-  if(campo) campo.addEventListener("input", function(){
-    var ordem=[["estado","estado"],["cidade","cidade"],["bairro","bairro"],["nicho","nicho"]];
-    var feitos=ordem.filter(function(par){ return document.getElementById(par[0]).value.trim(); }).length;
-    var guia=document.getElementById("primeiroUso");
-    if(guia) guia.innerHTML = feitos>=4
-      ? "Pronto para montar."
-      : (feitos+1)+" de 4: "+ordem[feitos][1]+".";
-  }); });
+  if(campo){ campo.addEventListener("input", aoMudarGarimpo);
+             campo.addEventListener("change", aoMudarGarimpo); } });
 ["baseEstado","baseCidade","baseBairro","baseBusca"].forEach(function(id){
   var campo=document.getElementById(id);
-  if(campo){ campo.addEventListener("input", desenharBases); } });
+  if(campo){ campo.addEventListener("input", function(){
+    clearTimeout(window.__maproBaseRelogio);
+    window.__maproBaseRelogio=setTimeout(function(){ desenharSeguro("bases", desenharBases); },120);
+  }); } });
 
+desenharSeguro("restaurar", restaurarRascunho);
 desenharTudo();
-desenharBases();
+desenharSeguro("bases", desenharBases);
+atualizarBotaoGarimpo();
 function mostrarAba(nome){
   document.querySelectorAll("[data-aba]").forEach(function(sec){
     sec.hidden = sec.getAttribute("data-aba") !== nome;
@@ -1675,6 +1841,11 @@ document.getElementById("abas").addEventListener("keydown", function(ev){
 var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
 </script>
 </body>
 </html>

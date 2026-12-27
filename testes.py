@@ -857,7 +857,7 @@ def main():
              and "sem travar" in pagina_cascata)
     conferir("carregando e erro declarados sem inventar lista",
              "Buscando cidades..." in pagina_cascata
-             and "Sem lista agora. Digite a cidade." in pagina_cascata
+             and "Fonte fora do ar, tentei de novo. Digite a cidade." in pagina_cascata
              and "mapro-cidades-" in pagina_cascata
              and "mapro-bairros-" in pagina_cascata)
     # CEP como chave de conferencia do lugar
@@ -984,6 +984,49 @@ def main():
              and "Primeiro uso em um minuto" not in pagina_limpa
              and "(obrigatório)" not in tela_limpa
              and "Primeiro uso em um minuto" not in tela_limpa)
+
+    # Nicho em destaque, resistencia e abertura sem rede
+    pagina_nicho = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    tela_nicho = gleads.pagina(con)
+    conferir("nicho grande no fluxo com sugestoes tocaveis nas duas telas",
+             all(x in pagina_nicho and x in tela_nicho for x in (
+                 "nicho-destaque", "sugestoes-nicho", "data-nicho-sugestao",
+                 "listaNichos", "gráfica", "dentista", "posto de gasolina",
+                 "escola", "hospital", "restaurante", "oficina", "salão")))
+    conferir("botao so acende com os quatro e diz o que falta",
+             all(x in pagina_nicho and x in tela_nicho for x in (
+                 "atualizarBotaoGarimpo", "Falta ", "aria-disabled", "apagado")))
+    conferir("fonte fora do ar tenta de novo sem travar",
+             all(x in pagina_nicho and x in tela_nicho for x in (
+                 "buscarComTentativa", "tentativas", "AbortController"))
+             and "Fonte fora do ar, tentei de novo. Digite a cidade." in pagina_nicho
+             and "tentei de novo" in pagina_nicho)
+    conferir("listas e trabalho guardados para recarregar e abrir sem rede",
+             all(x in pagina_nicho for x in (
+                 "mapro-rascunho", "mapro-selecionadas", "mapro-cep-",
+                 "mapro-cnpj-", "salvarRascunho", "restaurarRascunho"))
+             and "mapro-rascunho" in tela_nicho)
+    conferir("erro em uma aba nao derruba as outras",
+             "desenharSeguro" in pagina_nicho
+             and pagina_nicho.count("desenharSeguro(") >= 6)
+    manifesto = Path(__file__).parent / "docs" / "manifest.webmanifest"
+    trabalhador = Path(__file__).parent / "docs" / "sw.js"
+    conferir("instalavel e abre sem rede: manifesto e guarda da pagina",
+             manifesto.exists() and trabalhador.exists()
+             and "manifest.webmanifest" in pagina_nicho
+             and "serviceWorker" in pagina_nicho
+             and "caches.open" in trabalhador.read_text(encoding="utf-8")
+             and "icon.svg" in manifesto.read_text(encoding="utf-8"))
+
+    conferir("menu inteiro a esquerda no computador e faixa curta no celular",
+             all(v in pagina_nicho for v in (
+                 "Menu inteiro a esquerda", "position:fixed", "width:248px",
+                 "padding-left:248px", ">Empresas</button>", "flex-direction:column")))
+
+    conferir("fluido e limpo: transicao curta e movimento reduzido respeitado",
+             "mapro-entra" in pagina_nicho and ".22s" in pagina_nicho
+             and "prefers-reduced-motion" in pagina_nicho
+             and "desenharEmpresasSemTravar" in pagina_nicho)
 
     con.close()
 
