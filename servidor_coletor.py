@@ -24,9 +24,9 @@ LIMITE_CONSULTAS_HORA = max(1, int(os.environ.get("MAPRO_CONSULTAS_HORA", "6")))
 
 def origem_permitida(origem):
     extras = [o.strip() for o in os.environ.get("MAPRO_ORIGENS", "").split(",") if o.strip()]
-    if origem in extras or origem == "https://gazzire.github.io":
-        return origem
-    if re.fullmatch(r"https://[a-z0-9-]+\.github\.io", origem or ""):
+    # O Render informa de quem e a copia: o coletor so atende a pagina do dono.
+    dono = os.environ.get("RENDER_GIT_REPO_SLUG", "gazzire/MAPro").split("/")[0].lower()
+    if origem in extras or origem == "https://" + dono + ".github.io":
         return origem
     if re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d+)?", origem or ""):
         return origem
@@ -84,6 +84,12 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder_json({"ok": False, "erro": "Caminho nao existe."}, status=404)
 
     def do_POST(self):
+        pedinte = self.headers.get("Origin")
+        if pedinte and not origem_permitida(pedinte):
+            self.responder_json({"ok": False, "coletou": False,
+                                 "erro": "Este coletor é de outra conta. Ligue o seu."},
+                                status=403)
+            return
         if urlparse(self.path).path != "/api/consultar":
             self.responder_json({"ok": False, "erro": "Caminho nao existe."}, status=404)
             return

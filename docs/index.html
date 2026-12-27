@@ -421,6 +421,12 @@ function desenharEstadoColeta(){
   var caixa=document.getElementById("estadoColeta"); if(!caixa) return;
   if(estadoConsulta.tipo==="consultando")
     caixa.innerHTML='<div class="vazio"><strong>Consultando no Google...</strong></div>';
+  else if(estadoConsulta.tipo==="sem-local" && COPIA_DE_OUTRO && !SERVIDOR_COLETOR)
+    caixa.innerHTML='<div class="vazio"><strong>Ligue o seu coletor, uma vez só.</strong><br>'
+      +'<a target="_blank" rel="noopener" href="https://render.com/deploy?repo=https://github.com/'
+      +encodeURIComponent(location.hostname.split(".")[0])+'/MAPro">Criar com a sua conta do GitHub</a><br>'
+      +'<input id="meuColetor" type="url" placeholder="Cole o endereço .onrender.com" aria-label="Endereço do seu coletor"> '
+      +'<button type="button" onclick="ligarMeuColetor()">Guardar</button></div>';
   else if(estadoConsulta.tipo==="sem-local")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
       +'O servidor de coleta ainda não respondeu. Aperte Fazer a consulta de novo.</div>';
@@ -1394,9 +1400,22 @@ function juntarEmpresasDoLocal(novas){
   });
   salvarEmpresas();
 }
+// Cada copia usa o coletor da conta de quem a publicou, nunca o do autor.
+var COPIA_DE_OUTRO = /\.github\.io$/.test(location.hostname) && location.hostname !== "gazzire.github.io";
 var SERVIDOR_COLETOR = "https://mapro-coletor.onrender.com";
+if(COPIA_DE_OUTRO){
+  try{ SERVIDOR_COLETOR = localStorage.getItem("mapro-meu-coletor") || ""; }catch(err){ SERVIDOR_COLETOR = ""; }
+}
+function ligarMeuColetor(){
+  var v = String(document.getElementById("meuColetor").value||"").trim().replace(/\/$/, "");
+  if(!/^https:\/\/[^ ]+$/.test(v)) return;
+  SERVIDOR_COLETOR = v;
+  try{ localStorage.setItem("mapro-meu-coletor", v); }catch(err){}
+  estadoConsulta = {tipo:"", mensagem:""};
+  desenharEstadoColeta();
+}
 try{
-  fetch("servidor.json").then(function(r){ return r.json(); }).then(function(cfg){
+  if(!COPIA_DE_OUTRO) fetch("servidor.json").then(function(r){ return r.json(); }).then(function(cfg){
     if(cfg && cfg.url) SERVIDOR_COLETOR = String(cfg.url).replace(/\/$/, "");
   }).catch(function(){});
 }catch(err){}
@@ -1413,6 +1432,7 @@ function buscarServidor(caminho, opcoes, limiteMs){
 function consultarNoLocal(estado, cidade, bairros, nicho){
   var respondeu = false;
   function tentarServidor(vezes){
+    if(!SERVIDOR_COLETOR) return Promise.reject(new Error("sem-servidor"));
     return buscarServidor("/api/saude", {}, 30000).then(function(resp){
       if(!resp.ok) throw new Error("sem-servidor");
       return resp.json();

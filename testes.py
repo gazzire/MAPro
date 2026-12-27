@@ -1427,6 +1427,19 @@ def main():
              and _lidas[0]["telefone"] == "(31) 99999-0000"
              and _lidas[0]["site"] == "http://exemplo.com.br/", str(_lidas))
 
+    import os as _os
+    import servidor_coletor as _sc
+    _antes = _os.environ.get("RENDER_GIT_REPO_SLUG")
+    _os.environ["RENDER_GIT_REPO_SLUG"] = "Fulana/MAPro"
+    conferir("cada copia usa o proprio coletor: o servidor so atende a pagina do dono",
+             _sc.origem_permitida("https://fulana.github.io") != ""
+             and _sc.origem_permitida("https://gazzire.github.io") == ""
+             and "COPIA_DE_OUTRO" in (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8"))
+    if _antes is None:
+        del _os.environ["RENDER_GIT_REPO_SLUG"]
+    else:
+        _os.environ["RENDER_GIT_REPO_SLUG"] = _antes
+
     con.close()
 
     print()
