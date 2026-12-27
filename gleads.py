@@ -1178,6 +1178,17 @@ def _baixar_url(url, baixar=None):
         return resposta.read()
 
 
+def urls_microdados_inep(ano):
+    """Enderecos oficiais dos microdados do Censo Escolar no portal do Inep.
+
+    Conferido na pagina oficial de microdados em 2026-12-27: a edicao de
+    2025 saiu com sublinhado no fim do nome do arquivo, as anteriores sem.
+    Tenta os dois nomes, sempre no servidor oficial do Inep.
+    """
+    base = "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_"
+    return [base + str(ano) + "_.zip", base + str(ano) + ".zip"]
+
+
 def baixar_base_oficial(con, setor, estado, cidade, baixar=None, ano=None):
     """
     Baixa a base oficial gratuita e fatia por estado e cidade, guardando local.
@@ -1220,8 +1231,7 @@ def baixar_base_oficial(con, setor, estado, cidade, baixar=None, ano=None):
         ano = ano or (date.today().year - 1)
         ultimo_erro = None
         for tentativa in (ano, ano - 1):
-            url = ("https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_" +
-                   str(tentativa) + ".zip")
+          for url in urls_microdados_inep(tentativa):
             try:
                 dados = _baixar_url(url, baixar)
                 arquivo = zipfile.ZipFile(io.BytesIO(dados))
