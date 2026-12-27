@@ -2019,12 +2019,20 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             raise BloqueioDetectado(motivo)
         # Rola a lista de resultados com calma, como uma pessoa faria.
         lista = pagina.locator("div[role=feed]")
-        for _ in range(12):
+        # Servidor lento demora a receber mais empresas: rolar ate a lista parar
+        # de crescer, em vez de um numero fixo de vezes.
+        fim_do_prazo = time.monotonic() + 75
+        antes, parada = 0, 0
+        while time.monotonic() < fim_do_prazo:
             if lista.count():
                 lista.first.hover()  # a roda so anda a lista com o mouse sobre ela
             pagina.mouse.wheel(0, 2400)
             pagina.wait_for_timeout(1200)
-            if pagina.locator("text=Você chegou ao final da lista").count():
+            agora = pagina.locator('a[href*="/maps/place/"]').count()
+            parada = 0 if agora > antes else parada + 1
+            antes = agora
+            if agora >= limite or parada >= 8 or \
+                    pagina.locator("text=Você chegou ao final da lista").count():
                 break
         html_lista = pagina.content()
         motivo = detectar_bloqueio(html_lista, pagina.url)
