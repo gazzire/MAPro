@@ -1,13 +1,29 @@
 # MAPro
 
+Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: a empresa encontrada já nasce no funil da ferramenta.
+
+[![Usar agora](https://img.shields.io/badge/Usar%20agora-abrir%20o%20MAPro-2ea44f?style=for-the-badge)](https://gazzire.github.io/MAPro/)
+
+Endereço para entrar e já usar, sem instalar nada: https://gazzire.github.io/MAPro/
+
+![Tela visual do MAPro: mapa com o contorno do bairro à esquerda e empresas com a informação separada à direita](prova-mapa.png)
+
+## Tenha o seu
+
+Cada usuário com o seu MAPro, pelo próprio GitHub:
+
+1. Abra https://github.com/gazzire/MAPro
+2. Aperte **Fork** para copiar o MAPro para a sua própria conta do GitHub.
+3. No seu repositório, em configurações, ligue o **Pages** no ramo **main**, pasta **docs**.
+4. O seu endereço fica **usuario.github.io/MAPro**, com o seu nome de usuário no lugar de usuario.
+
+Cada pessoa tem a própria cópia e os próprios dados, guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.
+
+## Como funciona
+
+Você preenche estado, cidade, bairro e nicho, os quatro obrigatórios juntos, e o MAPro garimpa um bairro por vez. Cada empresa encontrada nasce automática no CRM da própria ferramenta, com site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade separados. Sem planilha no meio: planilha só pelo botão Baixar planilha, quando a pessoa quiser.
+
 O arquivo principal se chama gleads.py por dentro, nome interno da primeira versão. A marca da ferramenta é MAPro.
-
-Garimpo no Google Maps com o CRM dentro da própria ferramenta.
-
-Uma ferramenta só: você faz o garimpo por nicho e cada empresa encontrada já
-nasce automática no funil dela, com nota de oportunidade e o motivo da nota.
-Sem planilha no meio, sem exportar para outro CRM, sem depender de site
-nenhum. Tudo local, gratuito, sem chave paga.
 
 ## A localização e o nicho: estado, cidade, bairro e nicho
 
