@@ -1913,7 +1913,7 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
 <p class="sub"><strong>O MAPro funciona melhor no computador. No celular fica mais apertado, mas dá para usar.</strong></p>
-<p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p></header>
+<p class="sub">Garimpo no Google Maps com o CRM dentro da própria ferramenta. Cada empresa encontrada já nasce no funil, automática, sem planilha no meio.</p><p class="sub"><strong>Seus dados ficam só com você</strong>, neste computador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p></header>
 """ + aviso_html + """
 <p class="sub" style="padding:10px 20px 0">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
 <form class="garimpo" method="post" action="/garimpar">

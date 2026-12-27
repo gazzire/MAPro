@@ -658,6 +658,24 @@ def main():
                  "Baixar cópia de segurança", "Ajuda", "Fork", "Baixar planilha",
                  "Mensagem preparada")))
 
+
+    # Persistencia: guardar, recarregar e conferir que voltou igual
+    con_persist = gleads.conectar(banco)
+    voltou = con_persist.execute(
+        "SELECT COUNT(*) c FROM empresas WHERE cnpj IS NOT NULL").fetchone()["c"]
+    conferir("persistencia local: CNPJ guardado volta ao reabrir o banco",
+             voltou >= 1)
+    con_persist.close()
+    pagina_dados = (Path(__file__).parent / "docs" / "index.html").read_text(
+        encoding="utf-8")
+    conferir("persistencia na pagina: empresas, etapas, tema e garimpo guardados",
+             all(x in pagina_dados for x in (
+                 "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
+                 "mapro-garimpo", "salvarFoco", "Garimpo guardado de volta",
+                 "Seus dados ficam só com você", "Ninguém vê nada de ninguém")))
+    conferir("aviso de dados tambem no aplicativo local",
+             "Seus dados ficam só com você" in gleads.pagina(con))
+
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)

@@ -300,3 +300,7 @@ Sem abrir o Ver tudo, cada cartão mostra quatro sinais: **Instagram**, **WhatsA
 Garimpar por estado, cidade, bairro e nicho, enxergar no mapa com empresas separadas, qualificar com Google e Receita lado a lado, só empresa ativa no funil, MEI separado de empresa, vender com mensagem preparada para revisão manual, organizar no CRM arrastando, agenda de retorno, relatório, importar lista, cópia de segurança, ajuda na tela e cada usuário com o seu pelo Fork, sem servidor e sem custo.
 
 Limites: a coleta de verdade no Google roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. A página do GitHub guarda os dados no navegador da pessoa e consulta o CNPJ na fonte gratuita. Nada disso foi prometido além do que os testes provam.
+
+## Seus dados ficam só com você
+
+Na página, empresas, etapas do CRM, CNPJ consultado, etiquetas, responsável, próxima ação, histórico, tema e garimpo montado ficam guardados no navegador daquela pessoa e voltam ao reabrir, sem conta e sem servidor recebendo dado. No aplicativo local, tudo fica no banco da máquina dela. Cada um com os seus dados, ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.

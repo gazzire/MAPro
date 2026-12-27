@@ -172,6 +172,7 @@
   <section class="cartao" data-aba="garimpo">
     <h2>Monte o garimpo do bairro</h2>
     <p class="sub">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
+    <p class="sub"><strong>Seus dados ficam só com você</strong>, neste navegador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p>
     <form class="garimpo" id="formulario" novalidate>
       <label>1. Estado (obrigatório)<input id="estado" placeholder="exemplo: MG"></label>
       <label>2. Cidade (obrigatório)<input id="cidade" placeholder="exemplo: Belo Horizonte"></label>
@@ -316,6 +317,11 @@ try {
 } catch(err){}
 function salvarEmpresas(){ try{ localStorage.setItem("mapro-empresas-completo", JSON.stringify(EMPRESAS)); }catch(err){} }
 var foco = {estado:"",cidade:"",bairro:"",nicho:""};
+try {
+  var focoGuardado = JSON.parse(localStorage.getItem("mapro-garimpo") || "null");
+  if(focoGuardado && focoGuardado.estado) foco = focoGuardado;
+} catch(err){}
+function salvarFoco(){ try{ localStorage.setItem("mapro-garimpo", JSON.stringify(foco)); }catch(err){} }
 
 function siteDeVerdade(site){
   if(!site) return false;
@@ -490,7 +496,18 @@ function mudarEtapa(id, novaEtapa){
   if(antiga === novaEtapa) return;
   guardarEtapa(id, novaEtapa);
   registrarHistorico(e, "Mudou de " + antiga + " para " + novaEtapa + " no CRM.");
-  desenharTudo();
+  if(foco.estado){
+  document.getElementById("estado").value = foco.estado;
+  document.getElementById("cidade").value = foco.cidade;
+  document.getElementById("bairro").value = foco.bairro;
+  document.getElementById("nicho").value = foco.nicho;
+  document.getElementById("mapa").src = "https://www.google.com/maps?q="
+    + encodeURIComponent(foco.bairro+", "+foco.cidade+", "+foco.estado) + "&output=embed";
+  document.getElementById("mapaTitulo").textContent = foco.bairro+", "+foco.cidade+", "+foco.estado;
+  document.getElementById("recado").textContent = "Garimpo guardado de volta: "
+    + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + ".";
+}
+desenharTudo();
 }
 function etapaDe(e){ return e.etapa || etapasGuardadas()[e.id] || "Novo"; }
 function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -870,6 +887,7 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
     return;
   }
   foco = {estado:estado, cidade:cidade, bairro:bairros[0], nicho:nicho};
+  salvarFoco();
   if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
   recado.textContent = "Garimpo montado: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
@@ -997,6 +1015,7 @@ document.getElementById("carregarProva").addEventListener("click", function(){
   document.getElementById("bairro").value = "Savassi";
   document.getElementById("nicho").value = "clínica odontológica";
   foco = {estado:"MG", cidade:"Belo Horizonte", bairro:"Savassi", nicho:"clínica odontológica"};
+  salvarFoco();
   document.getElementById("mapa").src = "https://www.google.com/maps?q=" + encodeURIComponent("Savassi, Belo Horizonte, MG") + "&output=embed";
   document.getElementById("mapaTitulo").textContent = "Savassi, Belo Horizonte, MG (prova)";
   desenharTudo();
@@ -1009,6 +1028,7 @@ document.getElementById("limparTudo").addEventListener("click", function(){
   try{
     localStorage.removeItem("mapro-empresas-completo");
     localStorage.removeItem("mapro-etapas");
+    localStorage.removeItem("mapro-garimpo");
   }catch(err){}
   document.getElementById("mapa").src = "about:blank";
   document.getElementById("mapaTitulo").textContent = "Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.";
