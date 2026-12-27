@@ -2391,10 +2391,21 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     if do_bairro:
         lista_html = "".join(cartao_detalhado(e) for e in do_bairro)
     elif nicho and bairro_foco and not empresas_no_foco:
-        lista_html = ('<div class="vazio"><strong>Não tem empresa neste nicho '
-                      'neste bairro.</strong><br>' + esc(nicho) + ' | ' +
-                      esc(bairro_foco) + '<br><a class="botao-nova-consulta" '
-                      'href="#formulario">Nova consulta</a></div>')
+        coleta_pronta = con.execute(
+            "SELECT 1 FROM lotes WHERE lower(estado)=lower(?) AND "
+            "lower(cidade)=lower(?) AND lower(bairro)=lower(?) AND "
+            "lower(nicho)=lower(?) AND status='pronto' LIMIT 1",
+            (estado_foco, cidade_foco, bairro_foco, nicho)).fetchone()
+        if coleta_pronta:
+            lista_html = ('<div class="vazio"><strong>Não tem empresa neste nicho '
+                          'neste bairro.</strong><br>' + esc(nicho) + ' | ' +
+                          esc(bairro_foco) + '<br><a class="botao-nova-consulta" '
+                          'href="#formulario">Nova consulta</a></div>')
+        else:
+            lista_html = ('<div class="vazio"><strong>Consulta ainda não '
+                          'rodou.</strong><br>' + esc(nicho) + ' | ' +
+                          esc(bairro_foco) + '<br><a class="botao-nova-consulta" '
+                          'href="#formulario">Fazer a consulta</a></div>')
     elif empresas_no_foco:
         lista_html = ('<div class="vazio"><strong>Nenhuma empresa com esses '
                       'filtros.</strong><br><a class="botao-nova-consulta" '
@@ -3143,20 +3154,100 @@ function mover(id, etapa){
 </body></html>"""
 
 
+
+def empresa_para_pagina(e):
+    """Empresa do banco local no formato que a pagina usa na area de escolha."""
+    e = dict(e)
+    receita = None
+    if e.get("receita_dados"):
+        try:
+            receita = json.loads(e["receita_dados"])
+        except (ValueError, TypeError):
+            receita = None
+    if receita is None and e.get("receita_situacao"):
+        receita = {"cnpj": e.get("cnpj") or "", "situacao": e["receita_situacao"],
+                   "mei": bool(e.get("receita_mei"))}
+    return {
+        "id": "local-" + str(e["id"]), "codigoLugar": e.get("codigo_lugar") or "",
+        "nome": e.get("nome") or "", "telefone": e.get("telefone") or "",
+        "site": e.get("site") or "", "email": e.get("email") or "",
+        "instagram": e.get("instagram") or "", "facebook": e.get("facebook") or "",
+        "endereco": e.get("endereco") or "", "categoria": e.get("categoria") or "",
+        "avaliacao": e.get("avaliacao"), "qtd": e.get("qtd_avaliacoes") or 0,
+        "estado": e.get("estado") or "", "cidade": e.get("cidade") or "",
+        "bairro": e.get("bairro") or "", "nicho": e.get("nicho") or "",
+        "naoAbordar": bool(e.get("nao_abordar")), "horario": e.get("horario") or "",
+        "anuncia": bool(e.get("anuncia")), "etiquetas": e.get("etiquetas") or "",
+        "responsavel": e.get("responsavel") or "",
+        "retorno": e.get("proxima_acao_data") or "",
+        "acao": e.get("proxima_acao") or "Revisar e abordar",
+        "etapa": e.get("etapa") or "Novo", "noCrm": bool(e.get("no_crm")),
+        "prova": bool(e.get("prova")), "cnpj": e.get("cnpj") or "",
+        "cep": e.get("cep") or "", "receita": receita, "historico": [],
+    }
+
+
+def consultar_local(con, dados, coletor=None):
+    """Consulta pedida pela pagina: coleta no Google e devolve a area de escolha."""
+    estado = str(dados.get("estado") or "").strip()
+    cidade = str(dados.get("cidade") or "").strip()
+    bairro = str(dados.get("bairro") or "").strip()
+    nicho = str(dados.get("nicho") or "").strip()
+    validar_garimpo(estado, cidade, bairro, nicho)
+    resumos = garimpar_bairros(con, estado, cidade, bairro, nicho,
+                               str(dados.get("oferta") or ""), coletor=coletor,
+                               modo=str(dados.get("modo") or "detalhado"))
+    empresas = []
+    for resumo in resumos:
+        empresas.extend(empresa_para_pagina(e) for e in filtrar_funil(
+            con, estado, cidade, resumo["bairro"], nicho))
+    return {"ok": True, "coletou": True, "resumos": resumos, "empresas": empresas}
+
+
 class Manipulador(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def responder(self, corpo, tipo="text/html; charset=utf-8"):
+    def origem_permitida(self):
+        origem = self.headers.get("Origin") or ""
+        if origem in ("https://gazzire.github.io", "http://127.0.0.1:8765",
+                      "http://localhost:8765"):
+            return origem
+        return ""
+
+    def cabecalhos_locais(self):
+        origem = self.origem_permitida()
+        if origem:
+            self.send_header("Access-Control-Allow-Origin", origem)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Vary", "Origin")
+
+    def responder(self, corpo, tipo="text/html; charset=utf-8", status=200):
         dados = corpo.encode("utf-8")
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(dados)))
+        self.cabecalhos_locais()
         self.end_headers()
         self.wfile.write(dados)
 
+    def responder_json(self, dados, status=200):
+        self.responder(json.dumps(dados, ensure_ascii=False),
+                       "application/json; charset=utf-8", status=status)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.cabecalhos_locais()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         partes = urlparse(self.path)
+        if partes.path == "/api/saude":
+            self.responder_json({"ok": True, "maproLocal": True})
+            return
         if partes.path == "/planilha.csv":
             q = parse_qs(partes.query)
             con = conectar()
@@ -3238,7 +3329,22 @@ class Manipulador(BaseHTTPRequestHandler):
 
     def do_POST(self):
         tamanho = int(self.headers.get("Content-Length") or 0)
-        dados = parse_qs(self.rfile.read(tamanho).decode("utf-8"))
+        bruto = self.rfile.read(tamanho)
+        if urlparse(self.path).path == "/api/consultar":
+            con = conectar()
+            try:
+                pedido = json.loads(bruto.decode("utf-8") or "{}")
+                self.responder_json(consultar_local(con, pedido))
+            except (ColetorIndisponivel, BloqueioDetectado, ValueError) as erro:
+                self.responder_json({"ok": False, "coletou": False,
+                                     "erro": str(erro)}, status=502)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                self.responder_json({"ok": False, "coletou": False,
+                                     "erro": "Pedido incompleto."}, status=400)
+            finally:
+                con.close()
+            return
+        dados = parse_qs(bruto.decode("utf-8"))
         campo = lambda nome: (dados.get(nome) or [""])[0].strip()
         con = conectar()
         aviso = ""

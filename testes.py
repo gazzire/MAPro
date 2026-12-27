@@ -1242,7 +1242,8 @@ def main():
     conferir("sem empresa escreve no nicho e bairro, sem sair da pagina",
              "Não tem empresa neste nicho neste bairro" in _pagina_vazia
              and "gráfica" in _tela_vazia and "Alto dos Caiçaras" in _tela_vazia
-             and "Não tem empresa neste nicho neste bairro" in _tela_vazia
+             and "Consulta ainda não rodou" in _tela_vazia
+             and "Não tem empresa neste nicho neste bairro" not in _tela_vazia
              and "A coleta roda no aplicativo local" not in _pagina_vazia
              and "Sem empresa de" not in _pagina_vazia
              and 'id="filtrosEmpresas"' in _pagina_vazia
@@ -1251,7 +1252,7 @@ def main():
     conferir("botao Nova consulta obvio nas empresas e no vazio, campos mantidos",
              _pagina_vazia.count("data-nova-consulta") >= 3
              and 'mostrarAba("garimpo")' in _pagina_vazia
-             and _tela_vazia.count("Nova consulta") >= 2
+             and _tela_vazia.count("Nova consulta") >= 1
              and 'href="#formulario"' in _tela_vazia
              and 'value="Belo Horizonte"' in _tela_vazia
              and 'value="Alto dos Caiçaras"' in _tela_vazia
@@ -1268,20 +1269,60 @@ def main():
              and "MAPro / Empresas" in _tela_vazia)
     _sw = (Path(__file__).parent / "docs" / "sw.js").read_text(encoding="utf-8")
     conferir("guarda nova entrega versao nova sem limpar nada",
-             'mapro-v4' in _sw and 'cache: "no-store"' in _sw
+             'mapro-v5' in _sw and 'cache: "no-store"' in _sw
              and "skipWaiting" in _sw and "clients.claim" in _sw
              and "tela.navigate(tela.url)" in _sw
              and "tinhaAntiga" in _sw and "assumir-agora" in _sw
              and 'updateViaCache: "none"' in _pagina_vazia
              and "controllerchange" in _pagina_vazia
              and "conferirVersaoNova" in _pagina_vazia
-             and "2026-12-27-guarda-v4" in _pagina_vazia
+             and "2026-12-27-pagina-coletor-v5" in _pagina_vazia
              and (Path(__file__).parent / "docs" / "versao.json").exists()
              and all(x not in _pagina_vazia for x in
                      ("Melhor no computador", "Pronto para montar",
                       "bairros conhecidos", "Seus dados ficam só neste navegador",
                       "Fila de bairros", "Consulta pronta")))
     _con_vazio.close()
+
+    # Pagina ligada ao coletor local: vazio so depois de coleta real.
+    _con_local = gleads.conectar(":memory:")
+    def _coletor_prova(nicho, estado, cidade, bairro, con=None, ao_coletar=None, modo=None):
+        ficha = {"nome": "Dentista Prova Savassi", "telefone": "(31) 3333-1111",
+                 "site": "", "endereco": "Rua Pernambuco, 100, Savassi",
+                 "categoria": "Dentista", "avaliacao": 4.5, "qtd_avaliacoes": 40,
+                 "codigo_lugar": "prova-local-1"}
+        if ao_coletar: ao_coletar(ficha)
+        return [ficha]
+    _consulta = gleads.consultar_local(
+        _con_local, {"estado": "MG", "cidade": "Belo Horizonte",
+                     "bairro": "Savassi", "nicho": "dentista"},
+        coletor=_coletor_prova)
+    conferir("pagina consulta coletor local e recebe empresa na escolha",
+             _consulta["ok"] and _consulta["coletou"]
+             and len(_consulta["empresas"]) == 1
+             and _consulta["empresas"][0]["nome"] == "Dentista Prova Savassi"
+             and _consulta["empresas"][0]["noCrm"] is False
+             and _consulta["empresas"][0]["bairro"] == "Savassi")
+    _tela_sem_coleta = gleads.pagina(_con_local, estado="MG", cidade="Belo Horizonte",
+                                     bairro="Savassi", nicho="gráfica")
+    conferir("sem coleta real nunca diz que nao tem empresa",
+             "Consulta ainda não rodou" in _tela_sem_coleta
+             and "Não tem empresa neste nicho neste bairro" not in _tela_sem_coleta
+             and "/api/saude" in _pagina_vazia and "/api/consultar" in _pagina_vazia
+             and "127.0.0.1:8765" in _pagina_vazia
+             and "Baixar e ligar o MAPro" in _pagina_vazia
+             and "coletasReais[chaveConsulta" in _pagina_vazia
+             and 'id="estadoColeta"' in _pagina_vazia
+             and _pagina_vazia.count('mostrarAba("mapa")') == 1)
+    _con_local.execute(
+        "INSERT INTO lotes (estado,cidade,bairro,nicho,status,criado_em,atualizado_em) "
+        "VALUES ('MG','Belo Horizonte','Savassi','gráfica','pronto','x','x')")
+    _con_local.commit()
+    _tela_coleta_vazia = gleads.pagina(_con_local, estado="MG", cidade="Belo Horizonte",
+                                       bairro="Savassi", nicho="gráfica")
+    conferir("vazio so depois de coleta real terminada sem resultado",
+             "Não tem empresa neste nicho neste bairro" in _tela_coleta_vazia)
+    _con_local.close()
 
     con.close()
 
