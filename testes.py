@@ -1071,6 +1071,36 @@ def main():
              and "prefers-reduced-motion" in pagina_nicho
              and "desenharEmpresasSemTravar" in pagina_nicho)
 
+    # Escolas: nome oficial do arquivo do Inep e importacao do compactado
+    conferir("enderecos oficiais do Inep com o nome de 2025 conferido no portal",
+             gleads.urls_microdados_inep(2025)[0].endswith("microdados_censo_escolar_2025_.zip")
+             and gleads.urls_microdados_inep(2024)[1].endswith("microdados_censo_escolar_2024.zip"))
+    import io as _io, zipfile as _zip
+    _csv = ("CO_ENTIDADE;NO_ENTIDADE;TP_DEPENDENCIA;TP_SITUACAO_FUNCIONAMENTO;SG_UF;NO_MUNICIPIO;NO_BAIRRO;DS_ENDERECO;NU_TELEFONE;IN_FUND\n"
+            "1;ESCOLA MUNICIPAL PROVA;3;1;MG;BELO HORIZONTE;CENTRO;RUA A;3133334444;1\n"
+            "2;ESCOLA ESTADUAL PROVA;2;1;MG;BELO HORIZONTE;CENTRO;RUA B;3133335555;1\n"
+            "3;ESCOLA FEDERAL PROVA;1;1;MG;BELO HORIZONTE;CENTRO;RUA C;3133336666;1\n"
+            "4;COLEGIO PARTICULAR PROVA;4;1;MG;BELO HORIZONTE;CENTRO;RUA D;3133337777;1\n"
+            "5;ESCOLA PARALISADA PROVA;3;2;MG;BELO HORIZONTE;CENTRO;RUA E;;1\n"
+            "6;ESCOLA DE OUTRA CIDADE;3;1;MG;CONTAGEM;CENTRO;RUA F;;1\n")
+    _buf = _io.BytesIO()
+    with _zip.ZipFile(_buf, "w") as _z:
+        _z.writestr("microdados_censo_escolar_2025/dados/microdados_ed_basica_2025.csv",
+                    _csv.encode("latin-1"))
+    _con_esc = gleads.conectar(":memory:")
+    _res = gleads.baixar_base_oficial(_con_esc, "escolas", "MG", "Belo Horizonte",
+                                      baixar=lambda url: _buf.getvalue(), ano=2025)
+    _grupos = gleads.resumo_bases_oficiais(_con_esc)["escolas"]
+    conferir("compactado do Inep importa fatiado, separacao completa e so ativa",
+             _res["guardadas"] == 4 and _res["fora_por_situacao"] == 1
+             and _res["fora_do_recorte"] == 1
+             and _grupos.get("Pública municipal") == 1
+             and _grupos.get("Pública estadual") == 1
+             and _grupos.get("Pública federal") == 1
+             and _grupos.get("Particular") == 1, (_res, _grupos))
+    _con_esc.close()
+
+
     con.close()
 
     print()
