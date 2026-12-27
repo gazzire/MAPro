@@ -575,7 +575,12 @@ function blocoFontes(e){
     + linhaFonte("Horário", e.horario||"não mostrado na ficha")
     + linhaFonte("Site", e.site||"não tem site")
     + linhaFonte("Telefone", e.telefone)
-    + linhaFonte("Endereço da ficha", [e.endereco,e.cidade,e.estado].filter(Boolean).join(", "));
+    + linhaFonte("Endereço da ficha", [e.endereco,e.cidade,e.estado].filter(Boolean).join(", "))
+    + (e.rodada ? linhaFonte("Lido no Google", (e.fontes||[]).join(" e ") + ", em "
+        + new Date(e.rodada).toLocaleString("pt-BR")) : "")
+    + (e.rodada && !(e.lugar && e.lugar.conferido)
+        ? linhaFonte("Bairro", e.bairro + " é o que você pesquisou; o endereço não foi conferido pelo CEP") : "")
+    + ((e.divergencias||[]).length ? linhaFonte("Divergência", e.divergencias.join("; ")) : "");
   var receita;
   if(e.receita){
     var r = e.receita;
@@ -1383,20 +1388,37 @@ function buscarLocal(caminho, opcoes, limiteMs){
     return resp;
   }).catch(function(erro){ if(relogio) clearTimeout(relogio); throw erro; });
 }
-function juntarEmpresasDoLocal(novas){
+// Junta o que o computador e o servidor acharam sem misturar empresas. Cada um
+// numera a partir de 1: o numero deles nao identifica nada, so o codigo do
+// lugar no Google (ou nome com o mesmo telefone ou endereco).
+var DO_GOOGLE = ["nome","telefone","site","email","instagram","facebook","endereco",
+  "categoria","avaliacao","qtd","horario","codigoLugar","cep"];
+function mesmaEmpresa(a, b){
+  if(a.codigoLugar && b.codigoLugar) return a.codigoLugar === b.codigoLugar;
+  if(normalizar(a.nome) !== normalizar(b.nome)) return false;
+  if(soDigitos(a.telefone) && soDigitos(b.telefone))
+    return soDigitos(a.telefone) === soDigitos(b.telefone);
+  return !!a.endereco && normalizar(a.endereco) === normalizar(b.endereco);
+}
+function vazio(v){ return v === undefined || v === null || v === "" || v === 0; }
+function juntarEmpresasDoLocal(novas, fonte, rodada){
   (novas||[]).forEach(function(nova){
-    var achada = EMPRESAS.filter(function(e){
-      return e.id===nova.id
-        || (nova.codigoLugar && e.codigoLugar===nova.codigoLugar)
-        || (normalizar(e.nome)===normalizar(nova.nome)
-            && soDigitos(e.telefone) && soDigitos(e.telefone)===soDigitos(nova.telefone));
-    })[0];
-    if(achada){
-      var historico = achada.historico || [], noCrmAntes = achada.noCrm;
-      for(var k in nova) achada[k]=nova[k];
-      achada.historico = historico;
-      if(noCrmAntes === true) achada.noCrm = true;
-    } else EMPRESAS.push(nova);
+    var achada = EMPRESAS.filter(function(e){ return !ehProva(e) && mesmaEmpresa(e, nova); })[0];
+    if(!achada){
+      nova.id = "g-" + (nova.codigoLugar || normalizar(nova.nome+"|"+nova.endereco+"|"+nova.telefone));
+      nova.fontes = [fonte]; nova.rodada = rodada; nova.divergencias = [];
+      EMPRESAS.push(nova);
+      return;
+    }
+    var mesmaRodada = achada.rodada === rodada;
+    if(!mesmaRodada){ achada.fontes = []; achada.divergencias = []; achada.rodada = rodada; }
+    DO_GOOGLE.forEach(function(k){
+      if(vazio(nova[k])) return;                       // vazio nunca apaga o que ja se sabe
+      if(vazio(achada[k]) || !mesmaRodada){ achada[k] = nova[k]; return; }
+      if(k === "telefone" && soDigitos(nova[k]) !== soDigitos(achada[k]))
+        achada.divergencias.push("outro telefone visto pelo " + fonte + ": " + nova[k]);
+    });
+    if(achada.fontes.indexOf(fonte) < 0) achada.fontes.push(fonte);
   });
   salvarEmpresas();
 }
@@ -1464,8 +1486,8 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
   }
   // O computador e o servidor buscam ao mesmo tempo. Quem chega primeiro ja
   // aparece na tela; o outro soma o que faltou, sem repetir empresa.
-  var chegou = false, falhas = [];
-  function receber(promessa){
+  var chegou = false, falhas = [], rodada = new Date().toISOString();
+  function receber(promessa, fonte){
     return promessa.then(function(resp){
       return resp.json().then(function(dados){
         if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
@@ -1476,7 +1498,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
         coletasReais[chaveConsulta(estado,cidade,bairro,nicho)] = true;
       });
       salvarColetasReais();
-      juntarEmpresasDoLocal(dados.empresas);
+      juntarEmpresasDoLocal(dados.empresas, fonte, rodada);
       var primeira = !chegou; chegou = true;
       estadoConsulta = {tipo:"pronto", mensagem:""};
       desenharEstadoColeta();
@@ -1484,7 +1506,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
       if(primeira && typeof mostrarAba === "function") mostrarAba("mapa");
     }).catch(function(erro){ falhas.push(erro); });
   }
-  Promise.all([receber(tentarLocal()), receber(tentarServidor(4))]).then(function(){
+  Promise.all([receber(tentarLocal(), "seu computador"), receber(tentarServidor(4), "servidor")]).then(function(){
     if(chegou) return;
     var motivo = falhas.map(function(e){ return String(e && e.message || e); })
       .filter(function(m){ return m !== "sem-servidor" && !/fetch|abort/i.test(m); })[0];
