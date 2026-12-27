@@ -1,6 +1,6 @@
 # MAPro - Web Scraping
 
-Garimpo de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: o resultado fica na área de escolha e só o selecionado nasce no funil da ferramenta.
+Web Scraping de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: o resultado fica na área de escolha e só o selecionado nasce no funil da ferramenta.
 
 [![Usar agora](https://img.shields.io/badge/Usar%20agora-abrir%20o%20MAPro-2ea44f?style=for-the-badge)](https://gazzire.github.io/MAPro/)
 
@@ -23,18 +23,18 @@ Cada pessoa tem a própria cópia e os próprios dados, guardados no navegador e
 
 ## Como funciona
 
-Você preenche estado, cidade, bairro e nicho, os quatro obrigatórios juntos, e o MAPro garimpa um bairro por vez. Cada empresa encontrada nasce automática no CRM da própria ferramenta, com site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade separados. Sem planilha no meio: planilha só pelo botão Baixar planilha, quando a pessoa quiser.
+Você preenche estado, cidade, bairro e nicho, os quatro obrigatórios juntos, e o MAPro consulta um bairro por vez. Cada empresa encontrada nasce automática no CRM da própria ferramenta, com site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade separados. Sem planilha no meio: planilha só pelo botão Baixar planilha, quando a pessoa quiser.
 
 O arquivo principal se chama gleads.py por dentro, nome interno da primeira versão. A marca da ferramenta é MAPro.
 
 ## A localização e o nicho: estado, cidade, bairro e nicho
 
-Os quatro são obrigatórios juntos, não pode separar. O garimpo é por nicho também: sem nicho preenchido, não começa, com aviso claro na tela. O nicho fica registrado em cada empresa e o funil filtra também por nicho. Bairro sozinho não situa ninguém, então primeiro
+Os quatro são obrigatórios juntos, não pode separar. A consulta é por nicho também: sem nicho preenchido, não começa, com aviso claro na tela. O nicho fica registrado em cada empresa e o funil filtra também por nicho. Bairro sozinho não situa ninguém, então primeiro
 você se situa no estado e na cidade, e depois escolhe o bairro.
 
-O foco principal é o bairro: ele é o recorte do garimpo. A coleta trabalha
+O foco principal é o bairro: ele é o recorte da consulta. A coleta trabalha
 fatiada por bairro, um bairro por vez, em vez de vir tudo bruto com muita
-informação. Sem estado, cidade e bairro preenchidos, o garimpo não começa.
+informação. Sem estado, cidade e bairro preenchidos, a consulta não começa.
 
 Para varrer vários bairros da mesma cidade, separe por vírgula no campo do
 bairro, por exemplo: Savassi, Lourdes, Centro. Ela varre um depois do outro
@@ -88,7 +88,7 @@ Para carregar os dados de prova (empresas de exemplo, marcadas como prova):
 python3 gleads.py prova
 ```
 
-## Como fazer o primeiro garimpo
+## Como fazer a primeira consulta
 
 1. Preencha o estado, por exemplo MG.
 2. Preencha a cidade, por exemplo Belo Horizonte.
@@ -97,14 +97,14 @@ python3 gleads.py prova
 4. Preencha o nicho, o que procurar no bairro, por exemplo clínica odontológica. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos.
 5. Preencha o que você quer vender, por exemplo site e marketing para
    clínicas.
-6. Aperte o botão de garimpar. Cada empresa encontrada entra sozinha no
+6. Aperte o botão Fazer a consulta. Cada empresa encontrada entra sozinha no
    funil, na etapa Novo, já com nota e motivo.
 
 Você pode filtrar o funil por estado, cidade e bairro nos campos de filtro.
 
 ## A tela visual: mapa de um lado, empresas do outro
 
-O garimpo é bem visual. Do lado esquerdo fica o mapa do Google embutido,
+A consulta é bem visual. Do lado esquerdo fica o mapa do Google embutido,
 sem chave paga, buscando bairro, cidade e estado. É essa busca que faz o
 Google desenhar o contorno do bairro quando ele reconhece o bairro como
 lugar.
@@ -176,7 +176,7 @@ onde dá:
   escrita em massa nem foto.
 - Modo rápido lê só a lista de resultados. Modo detalhado abre cada ficha
   e ainda visita o site da empresa para achar e-mail, Instagram e Facebook.
-- Progresso guardado: a tela mostra os últimos garimpos com coletadas,
+- Progresso guardado: a tela mostra as últimas consultas com coletadas,
   novas, repetidas e motivo de parada.
 
 ## Planilha só como escolha da pessoa
@@ -187,7 +187,7 @@ filtro atual em arquivo que abre no Excel, com os campos separados: nome,
 telefone, WhatsApp, site, tem site ou não, Instagram, Facebook, e-mail,
 avaliação, quantidade de avaliações, nota de oportunidade, motivos, estado,
 cidade, bairro, etapa no funil e data da coleta. Quem decide baixar é a
-pessoa. Nada é gerado automaticamente no caminho do garimpo.
+pessoa. Nada é gerado automaticamente no caminho da consulta.
 
 ## O melhor de cada ferramenta, o que já tem e o que fica para depois
 
@@ -272,7 +272,7 @@ Depois abra http://127.0.0.1:8765 no navegador. Ctrl+C desliga.
 
 ## Tudo que o usuário tem no MAPro completo
 
-- Garimpo por estado, cidade, bairro e nicho obrigatórios juntos, fila de
+- Web Scraping por estado, cidade, bairro e nicho obrigatórios juntos, fila de
   bairros, modo rápido e detalhado, robô local deslogado, limite por hora,
   pausa humana, parada no CAPTCHA e progresso guardado com retomada.
 - Mapa com contorno do bairro à esquerda e empresas à direita, informação
@@ -314,13 +314,13 @@ Sem abrir o Ver tudo, cada cartão mostra quatro sinais: **Instagram**, **WhatsA
 
 ## Aplicativo completo, o que tem e o limite honesto
 
-Garimpar por estado, cidade, bairro e nicho, enxergar no mapa com empresas separadas, qualificar com Google e Receita lado a lado, só empresa ativa no funil, MEI separado de empresa, vender com mensagem preparada para revisão manual, organizar no CRM arrastando, agenda de retorno, relatório, importar lista, cópia de segurança, ajuda na tela e cada usuário com o seu pelo Fork, sem servidor e sem custo.
+Consultar por estado, cidade, bairro e nicho, enxergar no mapa com empresas separadas, qualificar com Google e Receita lado a lado, só empresa ativa no funil, MEI separado de empresa, vender com mensagem preparada para revisão manual, organizar no CRM arrastando, agenda de retorno, relatório, importar lista, cópia de segurança, ajuda na tela e cada usuário com o seu pelo Fork, sem servidor e sem custo.
 
 Limites: a coleta de verdade no Google roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. A página do GitHub guarda os dados no navegador da pessoa e consulta o CNPJ na fonte gratuita. Nada disso foi prometido além do que os testes provam.
 
 ## Seus dados ficam só com você
 
-Na página, empresas, etapas do CRM, CNPJ consultado, etiquetas, responsável, próxima ação, histórico, tema e garimpo montado ficam guardados no navegador daquela pessoa e voltam ao reabrir, sem conta e sem servidor recebendo dado. No aplicativo local, tudo fica no banco da máquina dela. Cada um com os seus dados, ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.
+Na página, empresas, etapas do CRM, CNPJ consultado, etiquetas, responsável, próxima ação, histórico, tema e consulta montada ficam guardados no navegador daquela pessoa e voltam ao reabrir, sem conta e sem servidor recebendo dado. No aplicativo local, tudo fica no banco da máquina dela. Cada um com os seus dados, ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.
 
 ## Bases oficiais, tudo separado
 
@@ -353,11 +353,11 @@ está em `docs/PUBLICACAO.md`.
 
 ## Ideia e caminho
 
-A ideia do MAPro, registrada para quem chegar: garimpo por estado, cidade, bairro e nicho, com CRM dentro da própria ferramenta, Google e Receita lado a lado no cartão, só empresa ativa, MEI separado de empresa, sinais de Instagram, WhatsApp, site e pontuação na frente, planilha só pelo botão e cada usuário com os seus dados, ninguém vê nada de ninguém. Por cima disso, as bases oficiais separadas: postos pela ANP com bandeira branca como categoria própria, escolas pelo Inep públicas e particulares, hospitais pelo CNES públicos, filantrópicos e particulares.
+A ideia do MAPro, registrada para quem chegar: Web Scraping por estado, cidade, bairro e nicho, com CRM dentro da própria ferramenta, Google e Receita lado a lado no cartão, só empresa ativa, MEI separado de empresa, sinais de Instagram, WhatsApp, site e pontuação na frente, planilha só pelo botão e cada usuário com os seus dados, ninguém vê nada de ninguém. Por cima disso, as bases oficiais separadas: postos pela ANP com bandeira branca como categoria própria, escolas pelo Inep públicas e particulares, hospitais pelo CNES públicos, filantrópicos e particulares.
 
 O caminho, de 1 a 6, com o estado de cada item:
 
-1. Primeiro garimpo real contra o Google: caminho pronto, robô local deslogado, um bairro por vez e parada no CAPTCHA. Falta a escolha de estado, cidade, bairro e nicho e a máquina de quem vai coletar.
+1. Primeira consulta real contra o Google: caminho pronto, robô local deslogado, um bairro por vez e parada no CAPTCHA. Falta a escolha de estado, cidade, bairro e nicho e a máquina de quem vai coletar.
 2. Casar Google com Receita sozinho, por nome, endereço e telefone, com grau de confiança visível e confirmação da pessoa quando a confiança for baixa ou média: feito, sem inventar casamento.
 3. Atualização das bases oficiais com um toque no aplicativo local, data da base na tela e aviso quando estiver velha: feito.
 4. Mensagem pronta por setor, posto bandeira branca, escola particular, hospital filantrópico e nicho geral, sempre rascunho para revisão manual: feito.
