@@ -331,7 +331,6 @@
           <li>Mensagem é rascunho. Revise antes.</li>
           <li>Não abordar fica fora.</li>
           <li>Fontes: IBGE, OpenStreetMap, ViaCEP, ANP, Inep, CNES e Receita.</li>
-          <li>Seus dados ficam só neste navegador. Ninguém vê nada de ninguém.</li>
           <li>Bairro fora da lista: escreva no campo.</li>
         </ul>
       </div>
@@ -1331,8 +1330,8 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
   salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
   if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
-  recado.textContent = "Consulta pronta: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
-  document.getElementById("fila").innerHTML = "Fila de bairros, um por vez: <b>" + esc(bairros.join(" depois ")) + "</b>. No aplicativo local, cada bairro é varrido na ordem e cada empresa fica na área de escolha, e só a selecionada nasce no funil.";
+  recado.textContent = "";
+  document.getElementById("fila").innerHTML = "";
   definirMapa( "https://www.google.com/maps?q="+encodeURIComponent(bairros[0]+", "+cidade+", "+estado)+"&output=embed");
   document.getElementById("mapaTitulo").textContent = bairros[0]+", "+cidade+", "+estado;
   desenharEmpresas();
@@ -1801,8 +1800,15 @@ var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
 if("serviceWorker" in navigator){
+  var jaRecarregou = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if(jaRecarregou) return;
+    jaRecarregou = true;
+    window.location.reload();
+  });
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){});
+    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})
+      .then(function(reg){ return reg.update(); }).catch(function(){});
   });
 }
 </script>
