@@ -101,6 +101,7 @@
   .tem{color:var(--verde);font-weight:700}
   .nota{font-size:26px;font-weight:400;color:var(--destaque)}
   .motivos{color:var(--suave);font-size:13.5px;font-style:italic}
+  .caminho{display:flex;align-items:center;gap:14px;margin:0 0 14px;color:var(--suave);font-size:15px}.voltar{background:var(--painel2);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:10px 18px;font-size:16px;font-weight:800;cursor:pointer}.marca{background:none;border:none;padding:0;cursor:pointer;text-align:left;color:inherit}.abas button.ativa{background:var(--destaque-fundo);color:var(--destaque-texto)}
   .vazio{border:1.5px dashed var(--linha-forte);background:var(--painel);border-radius:var(--raio);padding:36px 24px;text-align:center;color:var(--suave);line-height:1.7;font-size:16px}
   .vazio strong{color:var(--texto);font-size:19px}
   .funil{display:flex;flex-wrap:nowrap;gap:16px;overflow-x:auto;overflow-y:hidden;padding:6px 2px 18px;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
@@ -195,10 +196,10 @@
 </head>
 <body>
 <header>
-  <div>
+  <button class="marca" type="button" data-nova-consulta aria-label="MAPro, voltar para a consulta">
     <h1>MA<span>Pro</span></h1>
     <p>Web Scraping</p>
-  </div>
+  </button>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="botao" id="tema" type="button" aria-pressed="false">☀ Modo claro</button>
     <button class="botao" id="baixar" type="button">Baixar planilha</button>
@@ -237,8 +238,10 @@
   </section>
 
   <section class="visual" data-aba="mapa" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / Empresas</span></p>
     <div class="cartao">
       <h2 id="tituloEmpresas">Empresas</h2>
+      <p><button class="botao forte" type="button" data-nova-consulta>Nova consulta</button></p>
       <div id="empresas"></div>
     </div>
     <details class="cartao mapa" id="mapaApoio">
@@ -248,7 +251,7 @@
     </details>
   </section>
 
-  <section class="cartao" data-aba="mapa" hidden>
+  <section class="cartao" data-aba="mapa" id="filtrosEmpresas" hidden>
     <h2>Filtros</h2>
     
     <div class="filtros">
@@ -266,6 +269,7 @@
   </section>
 
   <section class="cartao" data-aba="bases" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / Bases oficiais</span></p>
     <h2>Bases oficiais</h2>
     <div class="filtros">
       <label>Estado<input id="baseEstado" placeholder="MG"></label>
@@ -277,17 +281,20 @@
   </section>
 
   <section class="cartao" data-aba="agenda" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / Agenda</span></p>
     <h2>Agenda</h2>
     <p class="sub" id="agendaAviso"></p>
     <div id="agenda"></div>
   </section>
 
   <section class="cartao" data-aba="relatorio" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / Relatório</span></p>
     <h2>Relatório</h2>
     <div id="relatorio"></div>
   </section>
 
   <section class="cartao" data-aba="ferramentas" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / Ferramentas</span></p>
     <h2>Ferramentas</h2>
     <p>
       <button class="botao" id="letras" type="button">Letras grandes</button>
@@ -343,6 +350,7 @@
   </section>
 
   <section class="cartao" data-aba="crm" hidden>
+    <p class="caminho"><button class="voltar" type="button" data-nova-consulta aria-label="Voltar para a consulta">← Voltar</button><span>MAPro / CRM</span></p>
     <h2>CRM</h2>
     <p class="sub" id="crmFoco"></p>
     <div class="funil" id="funil"></div>
@@ -921,12 +929,19 @@ function desenharEmpresas(){
   document.getElementById("tituloEmpresas").textContent = foco.nicho
     ? "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado
     : "Empresas do bairro em foco";
-  var lista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e) && passaFiltro(e); });
+  var doFocoLista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e); });
+  var lista = doFocoLista.filter(function(e){ return passaFiltro(e); });
   var caixa = document.getElementById("empresas");
+  var filtros = document.getElementById("filtrosEmpresas");
+  if(filtros) filtros.hidden = !doFocoLista.length;
   if(!lista.length){
     caixa.innerHTML = !foco.nicho
-      ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br>Faça uma consulta.</div>"
-      :  '<div class="vazio"><strong>Sem empresa de '+esc(foco.nicho)+' aqui ainda.</strong><br>A coleta roda no aplicativo local.</div>';
+      ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
+      : !doFocoLista.length
+        ? '<div class="vazio"><strong>Não tem empresa neste nicho neste bairro.</strong><br>'
+          + esc(foco.nicho) + ' | ' + esc(foco.bairro)
+          + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>" 
+        : "<div class='vazio'><strong>Nenhuma empresa com esses filtros.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>";
     return;
   }
   var barra = '<div class="barra-escolha"><p class="sub">'
@@ -1765,6 +1780,13 @@ function mostrarAba(nome){
 }
 document.querySelectorAll("#abas button").forEach(function(b){
   b.addEventListener("click", function(){ mostrarAba(b.getAttribute("data-ir")); });
+});
+document.addEventListener("click", function(ev){
+  if(!ev.target.closest("[data-nova-consulta]")) return;
+  mostrarAba("garimpo");
+  var bairro=document.getElementById("bairro");
+  if(bairro){ bairro.focus(); if(bairro.select) bairro.select(); }
+  window.scrollTo({top:0, behavior:"smooth"});
 });
 document.getElementById("abas").addEventListener("keydown", function(ev){
   if(ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
