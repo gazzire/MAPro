@@ -423,12 +423,12 @@ function desenharEstadoColeta(){
     caixa.innerHTML='<div class="vazio"><strong>Consultando no Google...</strong></div>';
   else if(estadoConsulta.tipo==="sem-local")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
-      +'<a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a>'
-      +'<br>Baixe, abra a pasta e clique em ligar. Depois volte e aperte Fazer a consulta.</div>';
+      +'<a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a>'
+      +'<br>Baixe o arquivo e clique duas vezes nele. Depois aperte Fazer a consulta.</div>';
   else if(estadoConsulta.tipo==="erro")
     caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
       +esc(estadoConsulta.mensagem)+'<br>'
-      +'<a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a></div>';
+      +'<a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a></div>';
   else caixa.innerHTML="";
 }
 function buscarComTentativa(url, opcoes, tentativas){
@@ -969,7 +969,7 @@ function desenharEmpresas(){
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
           : '<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
             + esc(foco.nicho) + ' | ' + esc(foco.bairro)
-            + '<br><a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a>'
+            + '<br><a class="botao forte" style="text-decoration:none" href="MAPro.bat" download="MAPro.bat">Baixar e ligar o MAPro</a>'
             + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>")
         : "<div class='vazio'><strong>Nenhuma empresa com esses filtros.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>";
     return;
