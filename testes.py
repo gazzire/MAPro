@@ -1324,6 +1324,41 @@ def main():
              "Não tem empresa neste nicho neste bairro" in _tela_coleta_vazia)
     _con_local.close()
 
+    # Dentista cruza CRO-MG, EPAO e CNES, separado e rotulado, so ativa.
+    _con_dent = gleads.conectar(":memory:")
+    _csv_epao = ("epao;nome;cnpj;telefone;endereco;estado;cidade;bairro;situacao;responsavel_tecnico\n"
+                 "EPAO-1234;Clinica Sorriso Savassi;19131243000197;(31) 3333-1111;"
+                 "Rua Pernambuco, 100;MG;Belo Horizonte;Savassi;ativa;Dra. Prova\n"
+                 "EPAO-9999;Clinica Fechada;19131243000197;;Rua X, 1;MG;Belo Horizonte;"
+                 "Savassi;inativa;Dr. Prova\n")
+    _res_epao = gleads.importar_base_oficial(_con_dent, "dentistas", _csv_epao,
+                                             "MG", "Belo Horizonte")
+    _csv_cnes = ("CNES;NOME_ESTABELECIMENTO;cnpj;NU_TELEFONE;NO_LOGRADOURO;NU_ENDERECO;"
+                 "UF;MUNICIPIO;NO_BAIRRO;MOTIVO_DESABILITACAO\n"
+                 "1234567;Clinica Sorriso Savassi;19131243000197;(31) 3333-1111;"
+                 "Rua Pernambuco;100;MG;Belo Horizonte;Savassi;\n")
+    _res_cnes = gleads.importar_base_oficial(_con_dent, "dentistas", _csv_cnes,
+                                             "MG", "Belo Horizonte")
+    _dentistas = gleads.listar_base_oficial(_con_dent, "dentistas", "MG", "Belo Horizonte")
+    conferir("CRO EPAO e CNES separados, rotulados e so ativa",
+             _res_epao["guardadas"] == 1 and _res_epao["fora_por_situacao"] == 1
+             and _res_cnes["guardadas"] == 1 and len(_dentistas) == 2
+             and {d["grupo"] for d in _dentistas} == {"EPAO CRO-MG", "CNES odontologia"}
+             and all("terceiros" in d["detalhe"] for d in _dentistas)
+             and gleads.CONSELHOS_POR_NICHO["dentista"]["ativo"]
+             and not gleads.CONSELHOS_POR_NICHO["advocacia"]["ativo"])
+    _id_google, _ = gleads.entrar_no_funil(
+        _con_dent, {"nome": "Clinica Sorriso Savassi", "telefone": "(31) 3333-1111",
+                    "endereco": "Rua Pernambuco, 100, Savassi", "site": ""},
+        "MG", "Belo Horizonte", "Savassi", "dentista", "")
+    _cruzamento = gleads.casar_com_base_oficial(
+        _con_dent, _id_google,
+        baixar=lambda url: {"cnpj": "19131243000197", "razao_social": "CLINICA SORRISO LTDA",
+                            "descricao_situacao_cadastral": "ATIVA", "opcao_pelo_mei": False})
+    conferir("dentista do Google cruza EPAO CNES e Receita no mesmo cadastro",
+             _cruzamento["casou"] and _cruzamento["confianca"] >= 80)
+    _con_dent.close()
+
     con.close()
 
     print()
