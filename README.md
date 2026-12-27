@@ -282,3 +282,11 @@ Depois abra http://127.0.0.1:8765 no navegador. Ctrl+C desliga.
   houver rede, sem baixar nada sozinho.
 - Tudo local e grátis, sem conta no MAPro e sem chave paga. Foco só no
   Google, nada de raspagem de Instagram.
+
+## CNPJ na Receita, dentro do cartão
+
+No **Ver tudo** de cada empresa, informe o CNPJ e aperte **Consultar na Receita**. A consulta é gratuita, sem chave, na BrasilAPI, que serve os dados abertos de CNPJ da Receita Federal. O cartão separa as fontes lado a lado: **Google, a vitrine do cliente**, com nome que o cliente vê, avaliação, horário, site, telefone e endereço da ficha; e **Receita Federal, o oficial**, com razão social, nome fantasia, situação, atividade, abertura, porte, endereço e contato oficiais. Divergência entre os dois aparece sinalizada, sem misturar as fontes. Nenhum dado de sócio nem CPF é mostrado.
+
+Regra da casa: **só entra empresa ativa**. Situação diferente de ativa, baixada, inapta, suspensa ou nula, sai do funil e da lista de abordagem e fica numa lista separada de fora por situação, com o motivo. Empresa ainda sem CNPJ consultado entra marcada como situação não conferida.
+
+A consulta também separa **MEI** de **empresa de outro porte**: selo discreto no cartão, filtro por porte e contagem separada no relatório, junto de ainda não conferido.

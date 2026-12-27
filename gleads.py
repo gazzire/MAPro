@@ -101,7 +101,10 @@ def conectar(caminho=None):
         con.execute("ALTER TABLE empresas ADD COLUMN facebook TEXT")
     for coluna, tipo in (("etiquetas", "TEXT"), ("responsavel", "TEXT"),
                          ("proxima_acao_data", "TEXT"), ("horario", "TEXT"),
-                         ("anuncia", "INTEGER"), ("anuncio_texto", "TEXT")):
+                         ("anuncia", "INTEGER"), ("anuncio_texto", "TEXT"),
+                         ("cnpj", "TEXT"), ("receita_situacao", "TEXT"),
+                         ("receita_dados", "TEXT"), ("receita_consultado_em", "TEXT"),
+                         ("receita_mei", "INTEGER")):
         if coluna not in colunas:
             con.execute("ALTER TABLE empresas ADD COLUMN " + coluna + " " + tipo)
     con.execute("""
@@ -186,6 +189,188 @@ def link_whatsapp(telefone):
     return "https://wa.me/" + d
 
 
+# ---------------------------------------------------------------- CNPJ Receita
+def mascara_cnpj(texto):
+    """Formata 14 digitos como 00.000.000/0000-00, parcial enquanto digita."""
+    d = so_digitos(texto)[:14]
+    partes = [d[0:2], d[2:5], d[5:8], d[8:12], d[12:14]]
+    saida = partes[0]
+    if len(d) > 2:
+        saida += "." + partes[1]
+    if len(d) > 5:
+        saida += "." + partes[2]
+    if len(d) > 8:
+        saida += "/" + partes[3]
+    if len(d) > 12:
+        saida += "-" + partes[4]
+    return saida
+
+
+def cnpj_valido(texto):
+    """Confere os dois digitos verificadores do CNPJ."""
+    d = so_digitos(texto)
+    if len(d) != 14 or len(set(d)) == 1:
+        return False
+    for tamanho in (12, 13):
+        pesos = list(range(tamanho - 7, 1, -1)) + list(range(9, 1, -1))
+        soma = sum(int(d[i]) * pesos[i] for i in range(tamanho))
+        resto = soma % 11
+        esperado = 0 if resto < 2 else 11 - resto
+        if int(d[tamanho]) != esperado:
+            return False
+    return True
+
+
+SITUACOES_CUIDADO = ("BAIXADA", "INAPTA", "SUSPENSA", "NULA")
+
+
+def cnpj_situacao_cuidado(situacao):
+    return (situacao or "").strip().upper() in SITUACOES_CUIDADO
+
+
+def consultar_cnpj(cnpj, baixar=None):
+    """
+    Consulta gratuita, sem chave, na BrasilAPI, que serve os dados abertos
+    de CNPJ da Receita Federal. Devolve so o necessario para o cartao,
+    sem dado de socio e sem CPF. Erro vira aviso honesto, sem inventar.
+    """
+    d = so_digitos(cnpj)
+    if not cnpj_valido(d):
+        raise ValueError("CNPJ inválido: confira os números e os dígitos verificadores.")
+    url = "https://brasilapi.com.br/api/cnpj/v1/" + d
+    try:
+        if baixar is not None:
+            bruto = baixar(url)
+        else:
+            pedido = urllib.request.Request(url, headers={"User-Agent": "MAPro/1.1"})
+            with urllib.request.urlopen(pedido, timeout=20) as resposta:
+                bruto = resposta.read().decode("utf-8")
+    except Exception as erro:
+        raise ValueError("Não deu para consultar a Receita agora (rede ou fonte fora do ar). "
+                         "Nada foi inventado, tente de novo daqui a pouco.") from erro
+    try:
+        dados = json.loads(bruto) if isinstance(bruto, str) else bruto
+    except (ValueError, TypeError) as erro:
+        raise ValueError("A fonte respondeu de um jeito que não deu para ler. "
+                         "Nada foi guardado.") from erro
+    if not isinstance(dados, dict) or not dados.get("razao_social"):
+        raise ValueError("CNPJ não achado na base aberta da Receita. Confira o número.")
+    endereco = ", ".join(x for x in [
+        (dados.get("logradouro") or "").title(),
+        str(dados.get("numero") or ""),
+        (dados.get("complemento") or "").title(),
+        (dados.get("bairro") or "").title(),
+        (dados.get("municipio") or "").title(),
+        dados.get("uf") or "",
+        ("CEP " + mascara_cep(dados.get("cep"))) if dados.get("cep") else "",
+    ] if x)
+    return {
+        "cnpj": mascara_cnpj(d),
+        "razao_social": dados.get("razao_social") or "",
+        "nome_fantasia": dados.get("nome_fantasia") or "",
+        "situacao": (dados.get("descricao_situacao_cadastral") or "").upper(),
+        "atividade": dados.get("cnae_fiscal_descricao") or "",
+        "abertura": dados.get("data_inicio_atividade") or "",
+        "porte": dados.get("porte") or "",
+        "mei": bool(dados.get("opcao_pelo_mei")),
+        "endereco_oficial": endereco,
+        "telefone_oficial": formatar_telefone_oficial(dados.get("ddd_telefone_1")),
+        "email_oficial": dados.get("email") or "",
+        "fonte": "BrasilAPI, dados abertos de CNPJ da Receita Federal",
+    }
+
+
+def mascara_cep(cep):
+    d = so_digitos(cep)
+    return d[:5] + "-" + d[5:] if len(d) == 8 else d
+
+
+def formatar_telefone_oficial(telefone):
+    d = so_digitos(telefone)
+    if len(d) == 11:
+        return "(" + d[:2] + ") " + d[2:7] + "-" + d[7:]
+    if len(d) == 10:
+        return "(" + d[:2] + ") " + d[2:6] + "-" + d[6:]
+    return d
+
+
+def guardar_cnpj(con, empresa_id, cnpj, baixar=None):
+    """Consulta e guarda o resultado da Receita no cartao da empresa."""
+    resultado = consultar_cnpj(cnpj, baixar=baixar)
+    linha = con.execute("SELECT * FROM empresas WHERE id = ?", (empresa_id,)).fetchone()
+    if linha is None:
+        raise ValueError("Empresa não achada no funil.")
+    empresa = dict(linha)
+    empresa["receita_situacao"] = resultado["situacao"]
+    nota, motivos = calcular_nota(empresa)
+    con.execute(
+        "UPDATE empresas SET cnpj = ?, receita_situacao = ?, receita_dados = ?, "
+        "receita_consultado_em = ?, receita_mei = ?, nota = ?, motivos = ? WHERE id = ?",
+        (resultado["cnpj"], resultado["situacao"],
+         json.dumps(resultado, ensure_ascii=False), agora(),
+         1 if resultado.get("mei") else 0, nota,
+         ", ".join(motivos), empresa_id))
+    registrar(con, empresa_id, "CNPJ " + resultado["cnpj"] + " consultado na Receita: " +
+              (resultado["situacao"] or "situação não informada") + ".")
+    if resultado["situacao"].upper() != "ATIVA":
+        registrar(con, empresa_id, "Saiu do funil: só entra empresa ativa. "
+                  "Ficou na lista de fora por situação, com o motivo.")
+    con.commit()
+    return resultado
+
+
+def divergencias_fontes(empresa):
+    """Compara a vitrine do Google com o oficial da Receita, sem misturar."""
+    bruto = empresa.get("receita_dados")
+    if not bruto:
+        return []
+    try:
+        r = json.loads(bruto)
+    except (ValueError, TypeError):
+        return []
+    sinais = []
+    tel_google = so_digitos(empresa.get("telefone"))
+    tel_receita = so_digitos(r.get("telefone_oficial"))
+    if tel_google and tel_receita and tel_google[-10:] != tel_receita[-10:]:
+        sinais.append("telefone diferente: Google " + (empresa.get("telefone") or "") +
+                      ", Receita " + (r.get("telefone_oficial") or ""))
+    end_google = sem_acento(empresa.get("endereco"))
+    end_receita = sem_acento(r.get("endereco_oficial"))
+    if end_google and end_receita:
+        rua_google = end_google.split(",")[0].strip()
+        if rua_google and rua_google not in end_receita:
+            sinais.append("endereço diferente entre Google e Receita")
+    if cnpj_situacao_cuidado(r.get("situacao")):
+        sinais.append("situação " + r["situacao"].lower() +
+                      " na Receita, com ficha ativa no Google")
+    nome_google = sem_acento(empresa.get("nome")).replace(" (prova)", "")
+    nomes_receita = [sem_acento(r.get("nome_fantasia")), sem_acento(r.get("razao_social"))]
+    if nome_google and not any(nome_google in n or n in nome_google
+                               for n in nomes_receita if n):
+        sinais.append("nome da ficha diferente da razão social e do nome fantasia")
+    return sinais
+
+
+SQL_ATIVA = ("(receita_situacao IS NULL OR receita_situacao = '' "
+             "OR upper(receita_situacao) = 'ATIVA')")
+
+
+def empresas_fora_situacao(con):
+    """Fora do funil por situacao na Receita, para conferir sem poluir."""
+    return con.execute(
+        "SELECT * FROM empresas WHERE receita_situacao IS NOT NULL "
+        "AND receita_situacao != '' AND upper(receita_situacao) != 'ATIVA' "
+        "ORDER BY receita_situacao, nome").fetchall()
+
+
+def aviso_receita(empresa):
+    """Aviso claro quando a situacao na Receita pede cuidado."""
+    situacao = (empresa.get("receita_situacao") or "").strip().upper()
+    if cnpj_situacao_cuidado(situacao):
+        return "Cuidado: CNPJ " + situacao.lower() + " na Receita Federal"
+    return ""
+
+
 def situacao_site(empresa):
     """
     Separa a situacao do site em tres casos claros:
@@ -261,9 +446,38 @@ def blocos_empresa(empresa):
         ("Próxima ação", (empresa.get("proxima_acao") or "Revisar e abordar") +
          (" em " + empresa["proxima_acao_data"] if empresa.get("proxima_acao_data") else "")),
         ("Etapa no funil", empresa.get("etapa") or "Novo"),
+        ("CNPJ na Receita", bloco_receita_texto(empresa)),
         ("Não abordar", "sim, marcado, fica fora de qualquer abordagem"
          if empresa.get("nao_abordar") else "não"),
     ]
+
+
+def bloco_receita_texto(empresa):
+    bruto = empresa.get("receita_dados")
+    if not bruto:
+        return "ainda não consultado"
+    try:
+        r = json.loads(bruto)
+    except (ValueError, TypeError):
+        return "consulta guardada ilegível, consulte de novo"
+    partes = [r.get("cnpj") or "", r.get("razao_social") or ""]
+    if r.get("nome_fantasia"):
+        partes.append("fantasia: " + r["nome_fantasia"])
+    if r.get("situacao"):
+        partes.append("situação: " + r["situacao"])
+    if r.get("atividade"):
+        partes.append("atividade: " + r["atividade"])
+    if r.get("abertura"):
+        partes.append("abertura: " + r["abertura"])
+    if r.get("porte"):
+        partes.append("porte: " + r["porte"])
+    if r.get("endereco_oficial"):
+        partes.append("endereço oficial: " + r["endereco_oficial"])
+    if r.get("telefone_oficial"):
+        partes.append("telefone oficial: " + r["telefone_oficial"])
+    if r.get("email_oficial"):
+        partes.append("e-mail oficial: " + r["email_oficial"])
+    return " | ".join(x for x in partes if x)
 
 
 def calcular_nota(empresa):
@@ -287,6 +501,10 @@ def calcular_nota(empresa):
     if parece_celular(empresa.get("telefone")):
         nota += 15
         motivos.append("celular para WhatsApp")
+    if cnpj_situacao_cuidado(empresa.get("receita_situacao")):
+        nota = max(0, nota - 30)
+        motivos.append("cuidado: CNPJ " +
+                       empresa["receita_situacao"].strip().lower() + " na Receita")
     if not motivos:
         motivos.append("presença completa, oportunidade baixa")
     return min(nota, 100), motivos
@@ -439,16 +657,17 @@ def marcar_nao_abordar(con, empresa_id, marcado=True):
 def lista_para_abordar(con):
     """Quem pode receber abordagem revisada: nunca quem esta marcado."""
     return con.execute(
-        "SELECT * FROM empresas WHERE nao_abordar = 0 AND etapa IN ('Novo', 'Qualificado') "
+        "SELECT * FROM empresas WHERE nao_abordar = 0 AND " + SQL_ATIVA +
+        " AND etapa IN ('Novo', 'Qualificado') "
         "ORDER BY nota DESC").fetchall()
 
 
 def filtrar_funil(con, estado="", cidade="", bairro="", nicho="", busca="",
                   etapa="", situacao_site_filtro="", avaliacao_max=None,
-                  nota_min=None, etiqueta="", responsavel=""):
+                  nota_min=None, etiqueta="", responsavel="", porte_filtro=""):
     """Filtros combinados: localização, nicho, busca, etapa, site, avaliação,
     nota, etiqueta e responsável. Tudo junto, do jeito que a pessoa montar."""
-    sql = "SELECT * FROM empresas WHERE 1 = 1"
+    sql = "SELECT * FROM empresas WHERE " + SQL_ATIVA
     params = []
     for campo, valor in (("estado", estado), ("cidade", cidade), ("bairro", bairro),
                          ("nicho", nicho), ("etapa", etapa), ("responsavel", responsavel)):
@@ -475,6 +694,12 @@ def filtrar_funil(con, estado="", cidade="", bairro="", nicho="", busca="",
     if nota_min not in (None, ""):
         sql += " AND nota >= ?"
         params.append(int(nota_min))
+    if porte_filtro == "mei":
+        sql += " AND receita_mei = 1"
+    elif porte_filtro == "empresa":
+        sql += " AND receita_mei = 0"
+    elif porte_filtro == "nao_conferido":
+        sql += " AND receita_mei IS NULL"
     if etiqueta:
         sql += " AND lower(etiquetas) LIKE lower(?)"
         params.append("%" + etiqueta + "%")
@@ -500,7 +725,8 @@ def agenda_retornos(con, hoje=None):
     """Lista do dia, atrasadas e próximas. Cliente e descartado ficam fora."""
     hoje = hoje or date.today()
     linhas = con.execute(
-        "SELECT * FROM empresas WHERE proxima_acao_data IS NOT NULL "
+        "SELECT * FROM empresas WHERE " + SQL_ATIVA +
+        " AND proxima_acao_data IS NOT NULL "
         "AND proxima_acao_data != '' AND etapa NOT IN ('Cliente', 'Descartado') "
         "ORDER BY proxima_acao_data, nota DESC").fetchall()
     agenda = {"atrasadas": [], "hoje": [], "proximas": []}
@@ -525,24 +751,37 @@ def relatorio(con):
     def conta(sql, params=()):
         return con.execute(sql, params).fetchone()["c"]
     por_bairro = [dict(l) for l in con.execute(
-        "SELECT bairro, COUNT(*) total FROM empresas GROUP BY bairro ORDER BY total DESC, bairro")]
+        "SELECT bairro, COUNT(*) total FROM empresas WHERE " + SQL_ATIVA +
+        " GROUP BY bairro ORDER BY total DESC, bairro")]
     por_nicho = [dict(l) for l in con.execute(
-        "SELECT nicho, COUNT(*) total FROM empresas GROUP BY nicho ORDER BY total DESC, nicho")]
+        "SELECT nicho, COUNT(*) total FROM empresas WHERE " + SQL_ATIVA +
+        " GROUP BY nicho ORDER BY total DESC, nicho")]
     rende = con.execute(
         "SELECT bairro, COUNT(*) total, "
         "SUM(CASE WHEN etapa = 'Cliente' THEN 1 ELSE 0 END) clientes, "
         "SUM(CASE WHEN etapa IN ('Respondeu', 'Reunião', 'Cliente') THEN 1 ELSE 0 END) responderam "
-        "FROM empresas GROUP BY bairro ORDER BY clientes DESC, responderam DESC, total DESC LIMIT 1").fetchone()
+        "FROM empresas WHERE " + SQL_ATIVA +
+        " GROUP BY bairro ORDER BY clientes DESC, responderam DESC, total DESC LIMIT 1").fetchone()
     return {
-        "total": conta("SELECT COUNT(*) c FROM empresas"),
+        "total": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA),
+        "fora_situacao": conta(
+            "SELECT COUNT(*) c FROM empresas WHERE receita_situacao IS NOT NULL "
+            "AND receita_situacao != '' AND upper(receita_situacao) != 'ATIVA'"),
+        "mei": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+                     " AND receita_mei = 1"),
+        "empresa": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+                         " AND receita_mei = 0"),
+        "nao_conferidas": conta(
+            "SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA +
+            " AND (receita_situacao IS NULL OR receita_situacao = '')"),
         "por_bairro": por_bairro,
         "por_nicho": por_nicho,
-        "sem_site": conta("SELECT COUNT(*) c FROM empresas WHERE tem_site = 0"),
+        "sem_site": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA + " AND tem_site = 0"),
         "abordadas": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
                            "('Abordado', 'Respondeu', 'Reunião', 'Cliente')"),
         "responderam": conta("SELECT COUNT(*) c FROM empresas WHERE etapa IN "
                              "('Respondeu', 'Reunião', 'Cliente')"),
-        "clientes": conta("SELECT COUNT(*) c FROM empresas WHERE etapa = 'Cliente'"),
+        "clientes": conta("SELECT COUNT(*) c FROM empresas WHERE " + SQL_ATIVA + " AND etapa = 'Cliente'"),
         "bairro_que_mais_rende": dict(rende) if rende else None,
     }
 
@@ -1205,6 +1444,8 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         selo = '<span class="selo prova">prova</span>' if e["prova"] else ""
         if e["nao_abordar"]:
             selo += '<span class="selo nao">não abordar</span>'
+        if aviso_receita(dict(e)):
+            selo += '<span class="selo nao">⚠ ' + aviso_receita(dict(e)) + "</span>"
         local = ", ".join(p for p in [e["bairro"], e["cidade"], e["estado"]] if p)
         botoes = "".join(
             '<button onclick="mover(' + str(e["id"]) + ',\'' + etapa + '\')">' + etapa + "</button>"
@@ -1245,6 +1486,14 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         selos = '<span class="selo prova">prova</span>' if e["prova"] else ""
         if e["nao_abordar"]:
             selos += '<span class="selo nao">não abordar</span>'
+        if aviso_receita(empresa):
+            selos += '<span class="selo nao">⚠ ' + esc(aviso_receita(empresa)) + "</span>"
+        elif not (empresa.get("receita_situacao") or ""):
+            selos += '<span class="selo prova">situação não conferida</span>'
+        if empresa.get("receita_mei") == 1:
+            selos += '<span class="selo prova">MEI</span>'
+        elif empresa.get("receita_mei") == 0:
+            selos += '<span class="selo prova">Empresa</span>'
         # Cartao simples igual a lista do Google: nome, avaliacao, endereco
         # e botoes em pilula. O resto fica atras do toque Ver tudo.
         if e["avaliacao"] is not None:
@@ -1283,8 +1532,56 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         motivo_curto = (e["motivos"] or "").split(", ")[0]
         nota_discreta = ('<p class="nota-discreta">Oportunidade <b>' + str(e["nota"]) +
                          "</b>" + (" · " + esc(motivo_curto) if motivo_curto else "") + "</p>")
+        receita = {}
+        if empresa.get("receita_dados"):
+            try:
+                receita = json.loads(empresa["receita_dados"])
+            except (ValueError, TypeError):
+                receita = {}
+        def linha_fonte(rotulo, valor):
+            return ('<div class="linha-fonte"><span class="rotulo">' + esc(rotulo) +
+                    '</span><span>' + esc(valor or "não achado") + "</span></div>")
+        google_html = "".join([
+            linha_fonte("Nome que o cliente vê", e["nome"]),
+            linha_fonte("Avaliação", (str(e["avaliacao"]).replace(".", ",") + " com " +
+                        str(e["qtd_avaliacoes"] or 0) + " avaliações")
+                        if e["avaliacao"] is not None else "sem avaliação"),
+            linha_fonte("Horário", e["horario"] or "não mostrado na ficha"),
+            linha_fonte("Site", e["site"] or "não tem site"),
+            linha_fonte("Telefone", e["telefone"]),
+            linha_fonte("Endereço da ficha", endereco),
+        ])
+        if receita:
+            receita_html = "".join([
+                linha_fonte("CNPJ", receita.get("cnpj")),
+                linha_fonte("Razão social", receita.get("razao_social")),
+                linha_fonte("Nome fantasia", receita.get("nome_fantasia")),
+                linha_fonte("Situação", receita.get("situacao")),
+                linha_fonte("Atividade principal", receita.get("atividade")),
+                linha_fonte("Data de abertura", receita.get("abertura")),
+                linha_fonte("Porte", receita.get("porte")),
+                linha_fonte("MEI ou empresa", "MEI" if receita.get("mei")
+                            else "Empresa de outro porte"),
+                linha_fonte("Endereço oficial", receita.get("endereco_oficial")),
+                linha_fonte("Telefone oficial", receita.get("telefone_oficial")),
+                linha_fonte("E-mail oficial", receita.get("email_oficial")),
+            ])
+        else:
+            receita_html = ('<p class="limite-mapa">Situação não conferida. '
+                            'Informe o CNPJ abaixo e aperte Consultar na Receita.</p>')
+        sinais = divergencias_fontes(empresa)
+        sinais_html = ""
+        if sinais:
+            sinais_html = ('<div class="divergencias"><strong>Divergência entre as fontes:</strong><ul>' +
+                           "".join("<li>" + esc(x) + "</li>" for x in sinais) + "</ul></div>")
+        fontes_html = ('<div class="fontes">'
+                       '<div class="fonte"><h4>Google, a vitrine do cliente</h4>' + google_html + "</div>"
+                       '<div class="fonte"><h4>Receita Federal, o oficial</h4>' + receita_html + "</div>"
+                       "</div>" + sinais_html)
         blocos = []
         for rotulo, valor in blocos_empresa(empresa):
+            if rotulo == "CNPJ na Receita":
+                continue
             conteudo = esc(valor)
             if rotulo == "Site" and empresa.get("site"):
                 conteudo = esc(rotulo_site) + ': <a href="' + esc(empresa["site"]) + \
@@ -1308,6 +1605,12 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         blocos.append('<div class="bloco"><span class="rotulo">Histórico</span>'
                       '<span class="valor">' + hist_html + "</span></div>")
         formularios = (
+            '<form method="post" action="/cnpj" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<input name="cnpj" inputmode="numeric" placeholder="CNPJ 00.000.000/0000-00" '
+            'value="' + esc(e["cnpj"] or "") + '" aria-label="CNPJ da empresa" '
+            'oninput="this.value=mascararCnpj(this.value)">'
+            '<button type="submit">Consultar na Receita</button></form>'
             '<form method="post" action="/retorno" class="mini-form">'
             '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
             '<label>Retorno <input type="date" name="data" value="' +
@@ -1326,7 +1629,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                 '<div class="linha-local">' + " · ".join(partes_local) + "</div>" +
                 '<div class="pilulas">' + "".join(pilulas) + "</div>" +
                 nota_discreta +
-                '<details class="vertudo"><summary>Ver tudo</summary>' +
+                '<details class="vertudo"><summary>Ver tudo</summary>' + fontes_html +
                 "".join(blocos) + formularios + "</details></article>")
 
     # Bairro em foco na tela visual: o do filtro, senão o da primeira empresa.
@@ -1380,6 +1683,17 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                       itens + "</ul></section>")
     else:
         lotes_html = ''
+    fora = empresas_fora_situacao(con)
+    if fora:
+        itens_fora = "".join(
+            "<li><strong>" + esc(e["nome"]) + "</strong> | CNPJ " + esc(e["cnpj"] or "") +
+            " | situação " + esc(e["receita_situacao"]) + " na Receita | " +
+            esc(e["bairro"]) + ", " + esc(e["cidade"]) + ", " + esc(e["estado"]) +
+            " | fora do funil e da abordagem, só entra empresa ativa</li>" for e in fora)
+        fora_html = ('<section class="painel"><h2>Fora por situação na Receita (' +
+                     str(len(fora)) + ')</h2><ul>' + itens_fora + "</ul></section>")
+    else:
+        fora_html = ""
     agenda = agenda_retornos(con)
     def itens_agenda(lista):
         return "".join("<li><strong>" + esc(e["nome"]) + "</strong> | " +
@@ -1398,7 +1712,12 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     rel = relatorio(con)
     rende = rel["bairro_que_mais_rende"] or {}
     relatorio_html = ('<section class="painel"><h2>Relatório simples</h2><ul>'
-        "<li>Total de empresas: " + str(rel["total"]) + "</li>"
+        "<li>Total de empresas ativas ou não conferidas no funil: " + str(rel["total"]) + "</li>"
+        "<li>Fora por situação na Receita: " + str(rel["fora_situacao"]) +
+        " | Situação não conferida: " + str(rel["nao_conferidas"]) + "</li>"
+        "<li>MEI: " + str(rel["mei"]) + " | Empresa de outro porte: " +
+        str(rel["empresa"]) + " | Ainda não conferido: " +
+        str(rel["nao_conferidas"]) + "</li>"
         "<li>Sem site de verdade: " + str(rel["sem_site"]) + "</li>"
         "<li>Abordadas: " + str(rel["abordadas"]) + " | Responderam: " +
         str(rel["responderam"]) + " | Viraram cliente: " + str(rel["clientes"]) + "</li>"
@@ -1517,7 +1836,7 @@ details.vertudo{margin-top:8px}details.vertudo>summary{font-size:14px;font-famil
 .bloco.site-tem .valor{color:var(--verde)}
 .bloco.site-nao_tem .valor,.bloco.site-so_rede_social .valor{color:var(--destaque);font-weight:700}
 @media(max-width:900px){.visual{flex-direction:column}.lado-mapa{position:static;width:100%}.lado-empresas{min-width:0;width:100%}form.garimpo label{flex:1 1 140px;min-width:0}form.garimpo input,form.garimpo select{width:100%;box-sizing:border-box}}
-.funil{display:flex;flex-wrap:nowrap;gap:12px;padding:16px 20px;overflow-x:auto;overflow-y:hidden;align-items:flex-start;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
+.fontes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0}.fonte h4{margin:0 0 8px}.linha-fonte{display:flex;flex-direction:column;margin:0 0 8px}.divergencias{border-left:3px solid var(--destaque,#c90);padding:4px 10px;margin:8px 0}@media(max-width:700px){.fontes{grid-template-columns:1fr}}.funil{display:flex;flex-wrap:nowrap;gap:12px;padding:16px 20px;overflow-x:auto;overflow-y:hidden;align-items:flex-start;scroll-behavior:smooth;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;cursor:grab}
 .coluna{flex:0 0 290px;scroll-snap-align:start;background:var(--painel);border:1.5px solid var(--linha);box-shadow:var(--sombra);border-radius:12px;padding:10px;min-height:180px;transition:border-color .15s,box-shadow .15s}
 .coluna.destino{border-color:var(--destaque);box-shadow:0 0 0 2px var(--destaque)}
 .contador{background:var(--painel2);border:1px solid var(--linha);font-weight:700;color:var(--texto);border-radius:999px;padding:1px 9px}
@@ -1591,6 +1910,7 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <label>Filtrar nicho<input name="nicho" value=\"""" + nicho + """\"></label>
 <label>Buscar nome ou telefone<input name="busca"></label>
 <label>Etapa<select name="etapa"><option value="">Todas</option><option>Novo</option><option>Qualificado</option><option>Abordado</option><option>Respondeu</option><option>Reunião</option><option>Cliente</option><option>Descartado</option></select></label>
+<label>Porte<select name="porte"><option value="">Todos</option><option value="mei">MEI</option><option value="empresa">Empresa</option><option value="nao_conferido">Ainda não conferido</option></select></label>
 <label>Site<select name="situacao"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede_social">Só rede social</option><option value="tem_site">Tem site</option></select></label>
 <label>Avaliação até<input name="avaliacao_max" placeholder="4,0"></label>
 <label>Nota mínima<input name="nota_min" placeholder="50"></label>
@@ -1602,8 +1922,9 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <section class="painel"><h2>CRM próprio: funil que arrasta para o lado</h2>
 <p>Arraste o cartão para outra etapa. Fica guardado.</p></section>
 <main class="funil" id="funil">""" + colunas + """</main>
-""" + agenda_html + relatorio_html + ferramentas_html + lotes_html + """
+""" + fora_html + agenda_html + relatorio_html + ferramentas_html + lotes_html + """
 <script>
+function mascararCnpj(v){var d=v.replace(/\\D/g,"").slice(0,14);var s=d.slice(0,2);if(d.length>2)s+="."+d.slice(2,5);if(d.length>5)s+="."+d.slice(5,8);if(d.length>8)s+="/"+d.slice(8,12);if(d.length>12)s+="-"+d.slice(12,14);return s;}
 function apontarMapa(cartao, ev){
   if(ev && ev.target.closest('a,summary,input,button,select,textarea,label,details')) return;
   document.querySelectorAll('.empresa.destacada').forEach(function(c){ c.classList.remove('destacada'); });
@@ -1765,7 +2086,8 @@ class Manipulador(BaseHTTPRequestHandler):
                    "avaliacao_max": q.get("avaliacao_max", [""])[0],
                    "nota_min": q.get("nota_min", [""])[0],
                    "etiqueta": q.get("etiqueta", [""])[0],
-                   "responsavel": q.get("responsavel", [""])[0]}
+                   "responsavel": q.get("responsavel", [""])[0],
+                   "porte_filtro": q.get("porte", [""])[0]}
         html = pagina(con, q.get("estado", [""])[0], q.get("cidade", [""])[0],
                       q.get("bairro", [""])[0], nicho=q.get("nicho", [""])[0],
                       filtros=filtros)
@@ -1794,6 +2116,16 @@ class Manipulador(BaseHTTPRequestHandler):
             try:
                 definir_retorno(con, int(campo("id")), campo("acao"), campo("data"))
                 aviso = "Retorno agendado. Ele aparece na agenda de retorno."
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/cnpj":
+            try:
+                resultado = guardar_cnpj(con, int(campo("id")), campo("cnpj"))
+                aviso = ("CNPJ consultado na Receita e guardado no cartão: " +
+                         resultado["razao_social"] + ", situação " +
+                         (resultado["situacao"] or "não informada") + ".")
+                if cnpj_situacao_cuidado(resultado["situacao"]):
+                    aviso += " Cuidado: situação " + resultado["situacao"].lower() +                              ", confira antes de abordar."
             except ValueError as erro:
                 aviso = str(erro)
         elif self.path == "/etiquetas":

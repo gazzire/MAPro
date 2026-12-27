@@ -74,7 +74,7 @@
   .pilula{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--linha-forte);border-radius:999px;padding:8px 16px;font-size:14.5px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif;background:var(--painel);font-weight:600}
   .pilula:hover{border-color:var(--azul);background:var(--painel2)}
   .pilula.semsite{color:var(--vermelho);font-weight:700}
-  .nota-discreta{color:var(--suave);font-size:14px;font-style:italic;margin:0}
+  .fontes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0}.fonte h4{margin:0 0 8px}.linha-fonte{display:flex;flex-direction:column;margin:0 0 8px}.divergencias{border-left:3px solid var(--destaque);padding:4px 10px;margin:8px 0}@media(max-width:700px){.fontes{grid-template-columns:1fr}}.nota-discreta{color:var(--suave);font-size:14px;font-style:italic;margin:0}
   .nota-discreta b{color:var(--destaque);font-style:normal}
   details.vertudo{margin-top:10px}
   details.vertudo>summary{font-size:14.5px;font-family:system-ui,sans-serif}
@@ -206,6 +206,7 @@
     <div class="filtros">
       <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
       <label>Etapa<select id="fEtapa"><option value="">Todas</option></select></label>
+      <label>Porte<select id="fPorte"><option value="">Todos</option><option value="mei">MEI</option><option value="empresa">Empresa</option><option value="nao_conferido">Ainda não conferido</option></select></label>
       <label>Site<select id="fSite"><option value="">Todos</option><option value="sem_site">Sem site</option><option value="so_rede">Só rede social</option><option value="tem_site">Tem site</option></select></label>
       <label>Avaliação até<input id="fAvaliacao" placeholder="4,0"></label>
       <label>Nota mínima<input id="fNota" placeholder="50"></label>
@@ -287,6 +288,7 @@
     <p class="sub" id="crmFoco"></p>
     <p class="sub">Arraste o cartão para outra etapa. Fica guardado.</p>
     <div class="funil" id="funil"></div>
+    <div id="foraSituacao"></div>
   </section>
 </main>
 <footer>
@@ -319,6 +321,138 @@ function siteDeVerdade(site){
 }
 function soDigitos(t){ return (t||"").replace(/\D/g,""); }
 function ehCelular(t){ var d = soDigitos(t); return d.length===11 && d.charAt(2)==="9"; }
+
+function mascaraCnpj(t){
+  var d = soDigitos(t).slice(0,14), s = d.slice(0,2);
+  if(d.length>2) s += "."+d.slice(2,5);
+  if(d.length>5) s += "."+d.slice(5,8);
+  if(d.length>8) s += "/"+d.slice(8,12);
+  if(d.length>12) s += "-"+d.slice(12,14);
+  return s;
+}
+function cnpjValido(t){
+  var d = soDigitos(t);
+  if(d.length!==14 || /^(\d)\1+$/.test(d)) return false;
+  for(var tam=12; tam<=13; tam++){
+    var soma=0;
+    for(var i=0;i<tam;i++){ var peso = (tam-7-i>1) ? tam-7-i : tam+1-i; soma += parseInt(d[i],10)*peso; }
+    var resto = soma%11, esperado = resto<2 ? 0 : 11-resto;
+    if(parseInt(d[tam],10)!==esperado) return false;
+  }
+  return true;
+}
+function situacaoCuidado(sit){ return ["BAIXADA","INAPTA","SUSPENSA","NULA"].indexOf(String(sit||"").toUpperCase())>-1; }
+function ativaNoFunil(e){ return !e.receita || String(e.receita.situacao||"").toUpperCase()==="ATIVA"; }
+function seloReceita(e){
+  if(e.receita && situacaoCuidado(e.receita.situacao))
+    return '<span class="selo naoabordar">⚠ Cuidado: CNPJ '+esc(e.receita.situacao.toLowerCase())+' na Receita Federal</span>';
+  var selo = "";
+  if(!e.receita) selo += '<span class="selo prova">situação não conferida</span>';
+  else selo += '<span class="selo prova">'+(e.receita.mei ? "MEI" : "Empresa")+'</span>';
+  return selo;
+}
+function divergencias(e){
+  if(!e.receita) return [];
+  var r = e.receita, sinais = [];
+  var tg = soDigitos(e.telefone), tr = soDigitos(r.telefoneOficial);
+  if(tg && tr && tg.slice(-10)!==tr.slice(-10))
+    sinais.push("telefone diferente: Google "+e.telefone+", Receita "+r.telefoneOficial);
+  var rua = normalizar(e.endereco).split(",")[0].trim();
+  if(rua && normalizar(r.enderecoOficial).indexOf(rua)===-1)
+    sinais.push("endereço diferente entre Google e Receita");
+  if(situacaoCuidado(r.situacao))
+    sinais.push("situação "+r.situacao.toLowerCase()+" na Receita, com ficha ativa no Google");
+  var nome = normalizar(e.nome).replace(" (prova)","");
+  var nomes = [normalizar(r.nomeFantasia), normalizar(r.razaoSocial)].filter(Boolean);
+  if(nome && !nomes.some(function(n){ return n.indexOf(nome)>-1 || nome.indexOf(n)>-1; }))
+    sinais.push("nome da ficha diferente da razão social e do nome fantasia");
+  return sinais;
+}
+function linhaFonte(rotulo, valor){
+  return '<div class="linha-fonte"><span class="rotulo">'+esc(rotulo)+'</span><span>'+esc(valor||"não achado")+'</span></div>';
+}
+function blocoFontes(e){
+  var google = linhaFonte("Nome que o cliente vê", e.nome)
+    + linhaFonte("Avaliação", e.avaliacao!=null ? String(e.avaliacao).replace(".",",")+" com "+(e.qtd||0)+" avaliações" : "sem avaliação")
+    + linhaFonte("Horário", e.horario||"não mostrado na ficha")
+    + linhaFonte("Site", e.site||"não tem site")
+    + linhaFonte("Telefone", e.telefone)
+    + linhaFonte("Endereço da ficha", [e.endereco,e.cidade,e.estado].filter(Boolean).join(", "));
+  var receita;
+  if(e.receita){
+    var r = e.receita;
+    receita = linhaFonte("CNPJ", r.cnpj) + linhaFonte("Razão social", r.razaoSocial)
+      + linhaFonte("Nome fantasia", r.nomeFantasia) + linhaFonte("Situação", r.situacao)
+      + linhaFonte("Atividade principal", r.atividade) + linhaFonte("Data de abertura", r.abertura)
+      + linhaFonte("Porte", r.porte)
+      + linhaFonte("MEI ou empresa", r.mei ? "MEI" : "Empresa de outro porte")
+      + linhaFonte("Endereço oficial", r.enderecoOficial)
+      + linhaFonte("Telefone oficial", r.telefoneOficial)
+      + linhaFonte("E-mail oficial", r.emailOficial);
+  } else {
+    receita = '<p class="sub">Situação não conferida. Informe o CNPJ abaixo e aperte Consultar na Receita.</p>';
+  }
+  var sinais = divergencias(e);
+  var sinaisHtml = sinais.length
+    ? '<div class="divergencias"><strong>Divergência entre as fontes:</strong><ul>'
+      + sinais.map(function(x){ return "<li>"+esc(x)+"</li>"; }).join("") + "</ul></div>" : "";
+  var erro = e.receitaErro ? '<p class="sub">'+esc(e.receitaErro)+'</p>' : "";
+  return '<div class="fontes"><div class="fonte"><h4>Google, a vitrine do cliente</h4>'+google+'</div>'
+    + '<div class="fonte"><h4>Receita Federal, o oficial</h4>'+receita+'</div></div>'
+    + sinaisHtml + erro
+    + '<div class="mini-form"><input data-cnpj="'+esc(e.id)+'" inputmode="numeric" '
+    + 'placeholder="CNPJ 00.000.000/0000-00" value="'+esc(e.cnpj||"")+'" aria-label="CNPJ da empresa">'
+    + '<button class="botao" type="button" data-consultar="'+esc(e.id)+'">Consultar na Receita</button></div>';
+}
+function consultarCnpj(id){
+  var e = EMPRESAS.filter(function(x){ return x.id===id; })[0];
+  var campo = document.querySelector('[data-cnpj="'+id+'"]');
+  if(!e || !campo) return;
+  var valor = campo.value;
+  e.abrirTudo = true;
+  if(!cnpjValido(valor)){
+    e.receitaErro = "CNPJ inválido: confira os números e os dígitos verificadores.";
+    salvarEmpresas(); desenharTudo(); return;
+  }
+  e.cnpj = mascaraCnpj(valor); e.receitaErro = "Consultando a Receita...";
+  salvarEmpresas(); desenharTudo();
+  fetch("https://brasilapi.com.br/api/cnpj/v1/"+soDigitos(valor))
+    .then(function(resp){
+      if(resp.status===404) throw new Error("nao-achado");
+      if(!resp.ok) throw new Error("fonte");
+      return resp.json();
+    })
+    .then(function(d){
+      if(!d || !d.razao_social) throw new Error("nao-achado");
+      function titulo(t){ return String(t||"").toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();}); }
+      var tel = soDigitos(d.ddd_telefone_1);
+      e.receita = {
+        cnpj: mascaraCnpj(d.cnpj), razaoSocial: d.razao_social||"",
+        nomeFantasia: d.nome_fantasia||"",
+        situacao: String(d.descricao_situacao_cadastral||"").toUpperCase(),
+        atividade: d.cnae_fiscal_descricao||"", abertura: d.data_inicio_atividade||"",
+        porte: d.porte||"", mei: !!d.opcao_pelo_mei,
+        enderecoOficial: [titulo(d.logradouro), d.numero, titulo(d.complemento),
+          titulo(d.bairro), titulo(d.municipio), d.uf,
+          d.cep ? "CEP "+soDigitos(d.cep).slice(0,5)+"-"+soDigitos(d.cep).slice(5) : ""]
+          .filter(Boolean).join(", "),
+        telefoneOficial: tel.length===11 ? "("+tel.slice(0,2)+") "+tel.slice(2,7)+"-"+tel.slice(7)
+          : tel.length===10 ? "("+tel.slice(0,2)+") "+tel.slice(2,6)+"-"+tel.slice(6) : tel,
+        emailOficial: d.email||""
+      };
+      e.receitaErro = "";
+      registrarHistorico(e, "CNPJ "+e.receita.cnpj+" consultado na Receita: "+(e.receita.situacao||"situação não informada")+".");
+      if(e.receita.situacao!=="ATIVA")
+        registrarHistorico(e, "Saiu do funil: só entra empresa ativa. Ficou na lista de fora por situação, com o motivo.");
+      salvarEmpresas(); desenharTudo();
+    })
+    .catch(function(erro){
+      e.receitaErro = erro.message==="nao-achado"
+        ? "CNPJ não achado na base aberta da Receita. Confira o número."
+        : "Não deu para consultar a Receita agora (rede ou fonte fora do ar). Nada foi inventado, tente de novo daqui a pouco.";
+      salvarEmpresas(); desenharTudo();
+    });
+}
 function nota(e){
   var n = 0, motivos = [];
   if(!e.site){ n += 40; motivos.push("não tem site"); }
@@ -327,6 +461,7 @@ function nota(e){
   if(e.avaliacao && e.avaliacao < 4.0){ n += 20; motivos.push("avaliação baixa no Google"); }
   if(e.qtd && e.qtd < 30){ n += 10; motivos.push("poucas avaliações"); }
   if(e.instagram){ n += 10; motivos.push("tem Instagram ativo para abordar"); }
+  if(e.receita && situacaoCuidado(e.receita.situacao)){ n = Math.max(0, n-30); motivos.push("cuidado: CNPJ "+e.receita.situacao.toLowerCase()+" na Receita"); }
   if(n > 100) n = 100;
   return {valor:n, motivos:motivos};
 }
@@ -411,7 +546,8 @@ function notaDiscreta(e){
 function verTudo(e){
   var hist = (e.historico && e.historico.length)
     ? e.historico.map(esc).join("<br>") : "Sem registro ainda.";
-  return '<details class="vertudo"><summary>Ver tudo</summary><div class="blocos">'
+  return '<details class="vertudo"'+(e.abrirTudo?" open":"")+'><summary>Ver tudo</summary>'
+    + blocoFontes(e) + '<div class="blocos">'
     + '<div class="bloco"><span class="rotulo">Site</span>'+blocoSite(e)+"</div>"
     + '<div class="bloco"><span class="rotulo">Telefone</span>'+esc(e.telefone||"Não achado")+"</div>"
     + '<div class="bloco"><span class="rotulo">WhatsApp</span>'+blocoWhats(e)+"</div>"
@@ -452,6 +588,10 @@ function passaFiltro(e){
   var etapa = document.getElementById("fEtapa").value;
   var site = document.getElementById("fSite").value;
   var avaliacao = parseFloat(document.getElementById("fAvaliacao").value.replace(",","."));
+  var porte = document.getElementById("fPorte").value;
+  if(porte==="mei" && !(e.receita && e.receita.mei)) return false;
+  if(porte==="empresa" && !(e.receita && !e.receita.mei)) return false;
+  if(porte==="nao_conferido" && e.receita) return false;
   var notaMin = parseInt(document.getElementById("fNota").value, 10);
   var etiqueta = document.getElementById("fEtiqueta").value.trim().toLowerCase();
   var responsavel = document.getElementById("fResponsavel").value.trim().toLowerCase();
@@ -483,7 +623,7 @@ function mensagemDe(e){
 function desenharAgenda(){
   var hoje = new Date(); hoje.setHours(0,0,0,0);
   var grupos = {atrasadas:[],hoje:[],proximas:[]};
-  EMPRESAS.filter(doFoco).forEach(function(e){
+  EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e); }).forEach(function(e){
     if(!e.retorno || etapaDe(e)==="Cliente" || etapaDe(e)==="Descartado") return;
     var dia = new Date(e.retorno+"T00:00:00");
     grupos[dia<hoje?"atrasadas":(dia.getTime()===hoje.getTime()?"hoje":"proximas")].push(e);
@@ -501,7 +641,8 @@ function desenharAgenda(){
     lista("Atrasadas",grupos.atrasadas)+lista("Hoje",grupos.hoje)+lista("Próximas",grupos.proximas);
 }
 function desenharRelatorio(){
-  var doFocoLista = EMPRESAS.filter(doFoco);
+  var doFocoLista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e); });
+  var fora = EMPRESAS.filter(function(e){ return doFoco(e) && !ativaNoFunil(e); });
   function conta(f){ return doFocoLista.filter(f).length; }
   var bairros = {}, nichos = {};
   doFocoLista.forEach(function(e){ bairros[e.bairro]=(bairros[e.bairro]||0)+1; nichos[e.nicho]=(nichos[e.nicho]||0)+1; });
@@ -518,14 +659,29 @@ function desenharRelatorio(){
     +" | Viraram cliente: "+conta(function(e){return etapaDe(e)==="Cliente";})+"</li>"
     +"<li>Por bairro: "+esc(Object.keys(bairros).map(function(k){return k+" ("+bairros[k]+")";}).join(", "))+"</li>"
     +"<li>Por nicho: "+esc(Object.keys(nichos).map(function(k){return k+" ("+nichos[k]+")";}).join(", "))+"</li>"
+    +"<li>MEI: "+conta(function(e){return e.receita && e.receita.mei;})
+    +" | Empresa de outro porte: "+conta(function(e){return e.receita && !e.receita.mei;})
+    +" | Ainda não conferido: "+conta(function(e){return !e.receita;})+"</li>"
+    +"<li>Fora por situação na Receita: "+fora.length+"</li>"
     +"<li>Bairro que mais rende: "+esc(rende)+"</li></ul>";
 }
-function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharAgenda(); desenharRelatorio(); }
+function desenharFora(){
+  var fora = EMPRESAS.filter(function(e){ return doFoco(e) && !ativaNoFunil(e); });
+  var caixa = document.getElementById("foraSituacao");
+  if(!fora.length){ caixa.innerHTML = ""; return; }
+  caixa.innerHTML = "<h3>Fora por situação na Receita ("+fora.length+")</h3><ul>"
+    + fora.map(function(e){
+        return "<li><strong>"+esc(e.nome)+"</strong> | CNPJ "+esc(e.receita.cnpj)
+          +" | situação "+esc(e.receita.situacao)+" na Receita | "+esc(e.bairro)+", "+esc(e.cidade)
+          +" | fora do funil e da abordagem, só entra empresa ativa</li>";
+      }).join("") + "</ul>";
+}
+function desenharTudo(){ desenharEmpresas(); desenharFunil(); desenharFora(); desenharAgenda(); desenharRelatorio(); }
 function desenharEmpresas(){
   document.getElementById("tituloEmpresas").textContent = foco.nicho
     ? "Empresas de " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado
     : "Empresas do bairro em foco";
-  var lista = EMPRESAS.filter(function(e){ return doFoco(e) && passaFiltro(e); });
+  var lista = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e) && passaFiltro(e); });
   var caixa = document.getElementById("empresas");
   if(!lista.length){
     caixa.innerHTML = !foco.nicho
@@ -540,7 +696,8 @@ function desenharEmpresas(){
     return '<article class="empresa" data-endereco="'+esc(e.endereco)+', '+esc(e.cidade)+', '+esc(e.estado)+'">'
       + "<h3>"+esc(e.nome)
       + (ehProva(e) ? '<span class="selo prova">prova</span>' : "")
-      + (e.naoAbordar ? '<span class="selo naoabordar">não abordar</span>' : "") + "</h3>"
+      + (e.naoAbordar ? '<span class="selo naoabordar">não abordar</span>' : "")
+      + seloReceita(e) + "</h3>"
       + '<div class="linha-meta">'+linhaAvaliacao(e)+"</div>"
       + '<div class="linha-local">'+linhaLocal(e)+"</div>"
       + pilulas(e)
@@ -559,6 +716,15 @@ function desenharEmpresas(){
       salvarEmpresas(); desenharTudo();
     });
   });
+  caixa.querySelectorAll("[data-consultar]").forEach(function(botao){
+    botao.addEventListener("click", function(ev){
+      ev.stopPropagation(); consultarCnpj(botao.getAttribute("data-consultar"));
+    });
+  });
+  caixa.querySelectorAll("[data-cnpj]").forEach(function(campo){
+    campo.addEventListener("input", function(){ campo.value = mascaraCnpj(campo.value); });
+    campo.addEventListener("click", function(ev){ ev.stopPropagation(); });
+  });
   var cartoes = caixa.querySelectorAll(".empresa");
   for(var i=0;i<cartoes.length;i++){
     cartoes[i].addEventListener("click", function(ev){
@@ -576,7 +742,7 @@ function desenharFunil(){
     : "Funil vazio. Monte um garimpo ou carregue as empresas de prova para conhecer.";
   var funil = document.getElementById("funil");
   funil.innerHTML = ETAPAS.map(function(etapa){
-    var dentro = EMPRESAS.filter(function(e){ return doFoco(e) && etapaDe(e)===etapa; });
+    var dentro = EMPRESAS.filter(function(e){ return doFoco(e) && ativaNoFunil(e) && etapaDe(e)===etapa; });
     var cartoes = dentro.map(function(e){
       var n = nota(e);
       var opcoes = ETAPAS.map(function(op){
@@ -713,7 +879,7 @@ document.getElementById("baixar").addEventListener("click", function(){
 
 var fEtapa = document.getElementById("fEtapa");
 ETAPAS.forEach(function(etapa){ var op=document.createElement("option"); op.textContent=etapa; fEtapa.appendChild(op); });
-["fBusca","fEtapa","fSite","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
+["fBusca","fEtapa","fSite","fPorte","fAvaliacao","fNota","fEtiqueta","fResponsavel"].forEach(function(id){
   document.getElementById(id).addEventListener("input", desenharEmpresas);
   document.getElementById(id).addEventListener("change", desenharEmpresas);
 });

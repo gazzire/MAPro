@@ -3,6 +3,7 @@ import pathlib
 # -*- coding: utf-8 -*-
 """Testes automatizados do MAPro. Rodar: python3 testes.py"""
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -197,7 +198,7 @@ def main():
                               "Avaliação", "Nota de oportunidade",
                               "Horário de funcionamento", "Anuncia no Google",
                               "Etiquetas", "Responsável", "Próxima ação",
-                              "Etapa no funil", "Não abordar"], list(blocos))
+                              "Etapa no funil", "CNPJ na Receita", "Não abordar"], list(blocos))
     conferir("bloco WhatsApp sim para celular com link manual",
              blocos["WhatsApp"].startswith("sim")
              and gleads.link_whatsapp(pior["telefone"]) == "https://wa.me/5531976543003",
@@ -539,6 +540,97 @@ def main():
              and "Funciona melhor no computador" in pagina_github
              and "os quatro juntos. Vários bairros" in pagina_github
              and "Arraste o cartão para outra etapa. Fica guardado." in pagina_completa)
+
+    # CNPJ na Receita: mascara, digito verificador, resultado guardado,
+    # fontes lado a lado, divergencia, so ativa no funil, MEI separado
+    conferir("mascara de CNPJ", gleads.mascara_cnpj("19131243000197") == "19.131.243/0001-97")
+    conferir("CNPJ valido passa no digito verificador",
+             gleads.cnpj_valido("19.131.243/0001-97"))
+    conferir("CNPJ invalido nao passa", not gleads.cnpj_valido("19.131.243/0001-98"))
+    conferir("CNPJ repetido nao passa", not gleads.cnpj_valido("11.111.111/1111-11"))
+    gleads.carregar_prova(con)
+    alvo = con.execute("SELECT * FROM empresas ORDER BY id LIMIT 1").fetchone()
+    resposta_ativa = json.dumps({
+        "razao_social": "EMPRESA PROVA LTDA", "nome_fantasia": "Prova",
+        "descricao_situacao_cadastral": "ATIVA",
+        "cnae_fiscal_descricao": "Atividade de prova",
+        "data_inicio_atividade": "2020-01-15", "porte": "MICRO EMPRESA",
+        "opcao_pelo_mei": True, "logradouro": "RUA OUTRA", "numero": "10",
+        "bairro": "CENTRO", "municipio": "BELO HORIZONTE", "uf": "MG",
+        "cep": "30110000", "ddd_telefone_1": "3132229999",
+        "email": "oficial@prova.com.br",
+        "qsa": [{"nome_socio": "NAO EXPOR", "cnpj_cpf_do_socio": "***123456**"}]})
+    resultado = gleads.guardar_cnpj(con, alvo["id"], "19.131.243/0001-97",
+                                    baixar=lambda url: resposta_ativa)
+    guardada = dict(con.execute("SELECT * FROM empresas WHERE id = ?",
+                                (alvo["id"],)).fetchone())
+    conferir("resultado da Receita guardado no cartao",
+             resultado["situacao"] == "ATIVA" and guardada["cnpj"] == "19.131.243/0001-97"
+             and "EMPRESA PROVA LTDA" in guardada["receita_dados"])
+    conferir("MEI guardado na consulta", guardada["receita_mei"] == 1 and resultado["mei"])
+    conferir("sem dado de socio nem CPF guardado",
+             "NAO EXPOR" not in guardada["receita_dados"]
+             and "123456" not in guardada["receita_dados"])
+    conferir("divergencia telefone e endereco sinalizada",
+             len(gleads.divergencias_fontes(guardada)) >= 2,
+             gleads.divergencias_fontes(guardada))
+    conferir("filtro MEI separa", any(e["id"] == alvo["id"] for e in
+             gleads.filtrar_funil(con, porte_filtro="mei"))
+             and not any(e["id"] == alvo["id"] for e in
+                         gleads.filtrar_funil(con, porte_filtro="empresa")))
+    conferir("relatorio separa MEI e empresa",
+             gleads.relatorio(con)["mei"] >= 1)
+    pagina_cnpj = gleads.pagina(con, "MG", "Belo Horizonte", alvo["bairro"],
+                                nicho=alvo["nicho"])
+    conferir("fontes lado a lado no Ver tudo",
+             "Google, a vitrine do cliente" in pagina_cnpj
+             and "Receita Federal, o oficial" in pagina_cnpj
+             and "Divergência entre as fontes" in pagina_cnpj
+             and "Consultar na Receita" in pagina_cnpj
+             and "situação não conferida" in pagina_cnpj
+             and ">MEI<" in pagina_cnpj)
+    resposta_baixada = resposta_ativa.replace('"ATIVA"', '"BAIXADA"').replace(
+        '"opcao_pelo_mei": true', '"opcao_pelo_mei": false')
+    gleads.guardar_cnpj(con, alvo["id"], "19131243000197",
+                        baixar=lambda url: resposta_baixada)
+    conferir("baixada sai do funil e da abordagem",
+             not any(e["id"] == alvo["id"] for e in gleads.filtrar_funil(con))
+             and not any(e["id"] == alvo["id"] for e in gleads.lista_para_abordar(con)))
+    conferir("baixada fica na lista separada com motivo",
+             any(e["id"] == alvo["id"] for e in gleads.empresas_fora_situacao(con))
+             and "Fora por situação na Receita" in gleads.pagina(con)
+             and gleads.relatorio(con)["fora_situacao"] >= 1)
+    historico_alvo = " ".join(h["texto"] for h in con.execute(
+        "SELECT texto FROM historico WHERE empresa_id = ?", (alvo["id"],)))
+    conferir("saida do funil registrada no historico",
+             "Saiu do funil" in historico_alvo)
+    conferir("empresa de outro porte separada",
+             any(e["id"] == alvo["id"] for e in gleads.empresas_fora_situacao(con))
+             and dict(con.execute("SELECT receita_mei FROM empresas WHERE id = ?",
+                                  (alvo["id"],)).fetchone())["receita_mei"] == 0)
+    try:
+        gleads.consultar_cnpj("19131243000197",
+                              baixar=lambda url: (_ for _ in ()).throw(OSError("rede")))
+        erro_declarado = False
+    except ValueError as erro:
+        erro_declarado = "Não deu para consultar" in str(erro)
+    conferir("erro de rede declarado sem inventar", erro_declarado)
+    try:
+        gleads.consultar_cnpj("19131243000197", baixar=lambda url: "{}")
+        nao_achado = False
+    except ValueError as erro:
+        nao_achado = "não achado" in str(erro)
+    conferir("CNPJ nao achado declarado", nao_achado)
+    pagina_github_cnpj = (Path(__file__).parent / "docs" / "index.html").read_text(
+        encoding="utf-8")
+    conferir("pagina tem CNPJ, fontes, regra ativa e MEI",
+             all(x in pagina_github_cnpj for x in (
+                 "Consultar na Receita", "Google, a vitrine do cliente",
+                 "Receita Federal, o oficial", "Divergência entre as fontes",
+                 "Fora por situação na Receita", "situação não conferida",
+                 "brasilapi.com.br/api/cnpj", "fPorte", "MEI",
+                 "só entra empresa ativa")))
+
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)
