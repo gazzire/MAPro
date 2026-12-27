@@ -5,8 +5,9 @@ MAPro: Web Scraping no Google Maps com CRM dentro da propria ferramenta.
 
 Uma ferramenta so: voce se situa no estado e na cidade, escolhe o bairro (o recorte
 principal, obrigatorio, pode enfileirar varios), o nicho e
-o que quer vender. Ela coleta as empresas e cada uma ja nasce automatica no
-funil, com nota de oportunidade e motivo visível. Sem planilha no meio, sem
+o que quer vender. Ela coleta as empresas para a área de escolha e só a
+selecionada nasce no CRM, com nota de oportunidade e motivo visível.
+Sem planilha no meio, sem
 exportar para outro CRM. Tudo local, gratuito, sem chave paga.
 
 Uso:
@@ -15,6 +16,7 @@ Uso:
 """
 
 import csv
+import inspect
 import html as html_lib
 import io
 import json
@@ -178,6 +180,23 @@ def registrar(con, empresa_id, texto):
 
 
 
+def _baixar_com_tentativa(url, baixar=None, tentativas=2):
+    """Fonte fora do ar não trava: tenta de novo uma vez antes de desistir."""
+    ultimo = None
+    for tentativa in range(max(1, tentativas)):
+        try:
+            if baixar is not None:
+                return baixar(url)
+            pedido = urllib.request.Request(url, headers={"User-Agent": "MAPro/" + VERSAO})
+            with urllib.request.urlopen(pedido, timeout=20) as resposta:
+                return resposta.read().decode("utf-8")
+        except Exception as erro:
+            ultimo = erro
+            if tentativa + 1 < tentativas:
+                time.sleep(0.5)
+    raise ultimo
+
+
 def consultar_cnpj(cnpj, baixar=None):
     """
     Consulta gratuita, sem chave, na BrasilAPI, que serve os dados abertos
@@ -189,12 +208,7 @@ def consultar_cnpj(cnpj, baixar=None):
         raise ValueError("CNPJ inválido: confira os números e os dígitos verificadores.")
     url = "https://brasilapi.com.br/api/cnpj/v1/" + d
     try:
-        if baixar is not None:
-            bruto = baixar(url)
-        else:
-            pedido = urllib.request.Request(url, headers={"User-Agent": "MAPro/1.1"})
-            with urllib.request.urlopen(pedido, timeout=20) as resposta:
-                bruto = resposta.read().decode("utf-8")
+        bruto = _baixar_com_tentativa(url, baixar=baixar)
     except Exception as erro:
         raise ValueError("Não deu para consultar a Receita agora (rede ou fonte fora do ar). "
                          "Nada foi inventado, tente de novo daqui a pouco.") from erro
@@ -257,12 +271,7 @@ def consultar_cep(cep, baixar=None):
     if len(d) != 8:
         raise ValueError("CEP inválido: são 8 números.")
     try:
-        if baixar is not None:
-            bruto = baixar(url_cep(d))
-        else:
-            pedido = urllib.request.Request(url_cep(d), headers={"User-Agent": "MAPro/" + VERSAO})
-            with urllib.request.urlopen(pedido, timeout=20) as resposta:
-                bruto = resposta.read().decode("utf-8")
+        bruto = _baixar_com_tentativa(url_cep(d), baixar=baixar)
         dados = json.loads(bruto) if isinstance(bruto, (str, bytes)) else bruto
     except Exception as erro:
         raise ValueError("Não deu para conferir o CEP agora (rede ou fonte fora do ar). "
@@ -1761,7 +1770,12 @@ def abrir_navegador(sync_playwright):
     sem sessao salva, sem entrar em conta Google, sem disfarce nenhum.
     """
     playwright = sync_playwright().start()
-    navegador = playwright.chromium.launch(headless=not navegador_visivel())
+    try:
+        navegador = playwright.chromium.launch(headless=not navegador_visivel())
+    except Exception:
+        playwright.stop()
+        raise
+    navegador._mapro_playwright = playwright
     contexto = navegador.new_context(locale="pt-BR")
     return navegador, contexto.new_page()
 
@@ -1809,6 +1823,18 @@ def processar_links(links, abrir_ficha, con=None, limite=None, dormir=time.sleep
                       "usadas_na_hora": limite.usadas(), "limite_hora": limite.limite}
 
 
+def _erro_google(nicho, estado, cidade, bairro, erro):
+    """Erro de rede ou do navegador vira recado curto, com a evidência."""
+    texto = str(erro)
+    m = re.search(r"net::[A-Z_]+", texto)
+    evidencia = m.group(0) if m else type(erro).__name__
+    return ColetorIndisponivel(
+        "Não deu para abrir o Google Maps neste computador agora (" + evidencia +
+        "). A consulta parou aqui e o que já entrou está guardado. "
+        "Confira a internet e tente de novo. Consulta preparada: " +
+        montar_consulta(nicho, estado, cidade, bairro) + ".")
+
+
 def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
                     ao_coletar=None, modo="detalhado", progresso=None):
     """
@@ -1829,7 +1855,10 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             "A consulta preparada seria: " +
             montar_consulta(nicho, estado, cidade, bairro) +
             " (" + url_da_busca(nicho, estado, cidade, bairro) + ").")
-    navegador, pagina = abrir_navegador(sync_playwright)
+    try:
+        navegador, pagina = abrir_navegador(sync_playwright)
+    except Exception as erro:
+        raise _erro_google(nicho, estado, cidade, bairro, erro) from erro
     try:
         pagina.goto(url_da_busca(nicho, estado, cidade, bairro), timeout=60000)
         pagina.wait_for_timeout(3500)
@@ -1866,9 +1895,17 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             [e["link_maps"] for e in da_lista], abrir_ficha, con=con,
             ao_coletar=ao_coletar, progresso=progresso)
         return empresas
+    except (BloqueioDetectado, ColetorIndisponivel):
+        raise
+    except Exception as erro:
+        raise _erro_google(nicho, estado, cidade, bairro, erro) from erro
     finally:
         try:
             navegador.close()
+        except Exception:
+            pass
+        try:
+            navegador._mapro_playwright.stop()
         except Exception:
             pass
 
@@ -1948,11 +1985,15 @@ def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=Fal
         con.commit()
 
     try:
-        try:
+        parametros = inspect.signature(coletor).parameters
+        aceita = ("ao_coletar" in parametros or
+                  any(p.kind == inspect.Parameter.VAR_KEYWORD
+                      for p in parametros.values()))
+        if aceita:
             empresas = coletor(nicho, estado, cidade, bairro, con=con,
                                ao_coletar=ao_coletar, modo=modo)
             ja_entrou = True
-        except TypeError:
+        else:
             empresas = coletor(nicho, estado, cidade, bairro)
             ja_entrou = False
     except (ColetorIndisponivel, BloqueioDetectado) as erro:
@@ -1960,6 +2001,14 @@ def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=Fal
                     "WHERE id = ?", (str(erro), agora(), lote_id))
         con.commit()
         raise
+    except Exception as erro:
+        motivo = ("A consulta parou por um erro inesperado (" +
+                  type(erro).__name__ + "). O que já entrou está guardado "
+                  "na área de escolha. Tente de novo.")
+        con.execute("UPDATE lotes SET status = 'parado', motivo = ?, atualizado_em = ? "
+                    "WHERE id = ?", (motivo, agora(), lote_id))
+        con.commit()
+        raise ColetorIndisponivel(motivo) from erro
     if not ja_entrou:
         for empresa in empresas or []:
             ao_coletar(empresa)
