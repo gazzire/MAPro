@@ -1873,6 +1873,26 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             pass
 
 
+def cruzar_com_oficial(con, empresa_id, baixar=None):
+    """Google alimenta tudo cruzado, sem misturar as fontes.
+
+    A ficha do Google entra na área de escolha e, havendo base oficial
+    guardada, o casamento com Receita e bases roda no mesmo cadastro:
+    confiança alta liga o CNPJ e consulta a Receita, média ou baixa guarda
+    a sugestão para a pessoa confirmar. Dado de terceiros continua
+    separado e rotulado, nunca vira Google. Falha de fonte não derruba
+    a consulta: fica registrada no histórico.
+    """
+    try:
+        return casar_com_base_oficial(con, empresa_id, baixar=baixar)
+    except Exception as erro:
+        registrar(con, empresa_id,
+                  "Cruzamento com base oficial não completou agora: " + str(erro) +
+                  ". A ficha do Google ficou guardada na área de escolha.")
+        con.commit()
+        return {"casou": False, "erro": str(erro)}
+
+
 def validar_garimpo(estado, cidade, bairro, nicho):
     """
     Estado, cidade, bairro e nicho sao os quatro obrigatorios juntos,
@@ -1896,7 +1916,7 @@ def validar_localizacao(estado, cidade, bairro):
 
 
 def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=False,
-             modo="detalhado"):
+             modo="detalhado", baixar_cruzamento=None):
     """
     Roda o garimpo de um bairro e deixa cada empresa na área de escolha,
     assim que ela e coletada. Progresso guardado na tabela de lotes:
@@ -1914,8 +1934,10 @@ def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=Fal
     contagem = {"coletadas": 0, "novas": 0, "repetidas": 0}
 
     def ao_coletar(empresa):
-        _, criado = entrar_no_funil(con, empresa, estado, cidade, bairro, nicho,
+        empresa_id, criado = entrar_no_funil(con, empresa, estado, cidade, bairro, nicho,
                                     oferta, prova=prova)
+        if criado and not prova:
+            cruzar_com_oficial(con, empresa_id, baixar=baixar_cruzamento)
         contagem["coletadas"] += 1
         contagem["novas" if criado else "repetidas"] += 1
         con.execute(

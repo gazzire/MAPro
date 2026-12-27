@@ -1120,6 +1120,59 @@ def main():
              and mapro_crm.pode_abordar({"receita_situacao": "ATIVA", "etapa": "Novo"}))
 
 
+    # Google interligando tudo, de ponta a ponta com ficha de prova salva.
+    # Sem coleta real contra o Google neste ambiente: a ficha local entra
+    # pelo mesmo caminho da consulta e alimenta escolha, CRM, Receita,
+    # base oficial rotulada, sinais, agenda, relatorio e mensagem.
+    _con_g = gleads.conectar(":memory:")
+    gleads.importar_base_oficial(_con_g, "escolas",
+        "CO_ENTIDADE;NO_ENTIDADE;TP_DEPENDENCIA;TP_SITUACAO_FUNCIONAMENTO;SG_UF;"
+        "NO_MUNICIPIO;NO_BAIRRO;DS_ENDERECO;NU_TELEFONE;cnpj\n"
+        "99;BARBEARIA PROVA DO BAIRRO;4;1;MG;BELO HORIZONTE;SAVASSI;"
+        "RUA DAS PALMEIRAS, 250;(31) 98888-1234;19131243000197\n",
+        "MG", "Belo Horizonte", fonte_data="prova local")
+    _html_g = (Path(gleads.__file__).parent / "prova_ficha.html").read_text(encoding="utf-8")
+    def _baixar_receita(url):
+        if "viacep" in url or "cep" in url:
+            return json.dumps({"cep": "30140-071", "logradouro": "Rua das Palmeiras",
+                               "bairro": "Savassi", "localidade": "Belo Horizonte", "uf": "MG"})
+        return json.dumps({"razao_social": "BARBEARIA PROVA DO BAIRRO LTDA",
+                           "nome_fantasia": "Barbearia Prova do Bairro",
+                           "descricao_situacao_cadastral": "ATIVA",
+                           "cnae_fiscal_descricao": "Cabeleireiros",
+                           "data_inicio_atividade": "2020-01-10",
+                           "porte": "MICRO EMPRESA", "logradouro": "RUA DAS PALMEIRAS",
+                           "numero": "250", "bairro": "SAVASSI",
+                           "municipio": "BELO HORIZONTE", "uf": "MG",
+                           "cep": "30140071", "ddd_telefone_1": "31988881234",
+                           "email": "contato@barbeariaprova.com.br", "opcao_pelo_mei": False})
+    _res_g = gleads.garimpar(_con_g, "MG", "Belo Horizonte", "Savassi", "barbearia",
+                             "site e marketing",
+                             coletor=lambda *a, **k: k["ao_coletar"](gleads.ler_ficha_html(_html_g)),
+                             baixar_cruzamento=_baixar_receita)
+    _emp_g = dict(_con_g.execute("SELECT * FROM empresas").fetchone())
+    conferir("Google na area de escolha, cruzado com Receita e base rotulada",
+             _res_g["novas_no_funil"] == 1 and _emp_g["no_crm"] == 0
+             and _emp_g["origem"] == "Google Maps"
+             and _emp_g["receita_situacao"] == "ATIVA"
+             and _emp_g["cnpj"] and _emp_g["casamento_confianca"] >= 80, _emp_g)
+    gleads.enviar_selecionadas_crm(_con_g, [_emp_g["id"]])
+    gleads.mudar_etapa(_con_g, _emp_g["id"], "Qualificado")
+    gleads.definir_retorno(_con_g, _emp_g["id"], "Ligar para a barbearia", "2099-01-10")
+    _emp_g = dict(_con_g.execute("SELECT * FROM empresas").fetchone())
+    _sinais_g = gleads.sinais_da_frente(_emp_g, bool(gleads.link_whatsapp(_emp_g["telefone"])))
+    _agenda_g = gleads.agenda_retornos(_con_g)
+    _rel_g = gleads.relatorio(_con_g)
+    conferir("selecao manual, sinais, agenda, relatorio e mensagem no mesmo cadastro",
+             _emp_g["no_crm"] == 1 and _emp_g["etapa"] == "Qualificado"
+             and _sinais_g["whatsapp"] and _sinais_g["site"] and _sinais_g["nota"] > 0
+             and len(_agenda_g["proximas"]) == 1
+             and _rel_g["total"] == 1 and _rel_g["empresa"] == 1
+             and "Barbearia Prova do Bairro" in _emp_g["mensagem"]
+             and "Savassi" in _emp_g["mensagem"], (_sinais_g, _rel_g))
+    _con_g.close()
+
+
     con.close()
 
     print()
