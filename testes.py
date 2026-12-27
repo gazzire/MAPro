@@ -1,4 +1,3 @@
-import pathlib
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Testes automatizados do MAPro. Rodar: python3 testes.py"""
@@ -487,13 +486,13 @@ def main():
              and "data-etapa" in pagina_completa
              and "Solte um cartão aqui" in pagina_completa
              and "aoSoltar" in pagina_completa)
-    pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
+    pagina_github = Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
     conferir("pagina com abas e nicho mandando no resultado",
              all(('data-ir="' + aba + '"') in pagina_github for aba in
                  ("garimpo", "mapa", "crm", "agenda", "relatorio", "ferramentas"))
              and "function doFoco" in pagina_github
              and "Não tem empresa neste nicho neste bairro" in pagina_github)
-    pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
+    pagina_github = Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
     conferir("abre zerado, sem botao de prova, limpar volta ao zero",
              "var EMPRESAS = []" in pagina_github
              and 'id="carregarProva"' not in pagina_github
@@ -1366,6 +1365,19 @@ def main():
     conferir("dentista do Google cruza EPAO CNES e Receita no mesmo cadastro",
              _cruzamento["casou"] and _cruzamento["confianca"] >= 80)
     _con_dent.close()
+
+    # Um arquivo so no Windows: baixar e clicar duas vezes, sem compactado.
+    _bat = (Path(__file__).parent / "docs" / "MAPro.bat").read_bytes()
+    _bat_texto = _bat.decode("ascii")
+    conferir("arquivo unico do Windows sem compactado e sem extrair",
+             b"\r\n" in _bat and "main.zip" not in _pagina_vazia
+             and _pagina_vazia.count('href="MAPro.bat" download="MAPro.bat"') == 3
+             and "clique duas vezes" in _pagina_vazia
+             and "Expand-Archive" not in _bat_texto and ".zip" not in _bat_texto
+             and "winget install" in _bat_texto
+             and "raw.githubusercontent.com/gazzire/MAPro/main/" in _bat_texto
+             and "playwright install chromium" in _bat_texto
+             and "start \"\" \"https://gazzire.github.io/MAPro/\"" in _bat_texto)
 
     con.close()
 
