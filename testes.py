@@ -501,6 +501,21 @@ def main():
              and "funciona melhor no computador" in pagina_github
              and "Carregar empresas de prova" in pagina_completa
              and "Limpar tudo" in pagina_completa)
+    conferir("cartoes simples igual ao Google na pagina ativa",
+             all(x in pagina_github for x in
+                 ("function pilulas", "☎ Ligar", "➤ Rotas", "◎ Site",
+                  "Sem site, só rede social", "Ver tudo", "nota-discreta",
+                  "linha-meta", "linha-local"))
+             and "Informação separada em blocos" not in pagina_github)
+    conferir("cartoes simples igual ao Google no aplicativo local",
+             all(x in pagina_completa for x in
+                 ("☎ Ligar", "➤ Rotas", "Sem site", "Ver tudo",
+                  "nota-discreta", "lista simples igual à do Google")))
+    conferir("ver tudo guarda o restante sem perder nada",
+             all(x in pagina_github for x in
+                 ("Mensagem preparada, revisar antes de enviar", "Histórico",
+                  "Guardar retorno, etiquetas e responsável"))
+             and "Histórico" in pagina_completa)
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)

@@ -43,7 +43,20 @@
   .visual{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:start}
   .mapa iframe{width:100%;height:480px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--painel)}
   .mapa .limite{color:var(--suave);font-size:13.5px;margin-top:10px;max-width:560px}
-  .empresa{border-top:1px solid var(--linha);padding:20px 2px;cursor:pointer}
+  .empresa{border-top:1px solid var(--linha);padding:24px 2px;cursor:pointer}
+  .linha-meta{color:var(--suave);font-size:15px;margin:2px 0}
+  .linha-meta .estrela{color:var(--destaque)}
+  .linha-local{color:var(--suave);font-size:15px;margin:2px 0 14px}
+  .aberto{color:var(--verde);font-weight:700}
+  .fechado{color:var(--vermelho);font-weight:700}
+  .pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+  .pilula{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:8px 16px;font-size:14.5px;color:var(--azul);text-decoration:none;font-family:system-ui,sans-serif;background:transparent}
+  .pilula:hover{border-color:var(--azul)}
+  .pilula.semsite{color:var(--vermelho);font-weight:700}
+  .nota-discreta{color:var(--suave);font-size:14px;font-style:italic;margin:0}
+  .nota-discreta b{color:var(--destaque);font-style:normal}
+  details.vertudo{margin-top:10px}
+  details.vertudo>summary{font-size:14.5px;font-family:system-ui,sans-serif}
   .empresa:first-child{border-top:none;padding-top:4px}
   .empresa:hover h3{color:var(--destaque)}
   .empresa h3{margin:0 0 4px;font-size:21px;font-weight:400;transition:color .15s}
@@ -166,7 +179,7 @@
     </div>
     <div class="cartao">
       <h2 id="tituloEmpresas">Empresas do bairro em foco</h2>
-      <p class="sub">Informação separada em blocos: site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade com motivos. Instagram, Facebook, Linktree e WhatsApp não contam como site.</p>
+      <p class="sub">Lista simples, igual à do Google: nome, avaliação, endereço e botões de Ligar, Rotas, Site e WhatsApp. O restante da informação separada fica atrás do toque Ver tudo. Instagram, Facebook, Linktree e WhatsApp não contam como site.</p>
       <div id="empresas"></div>
     </div>
   </section>
@@ -344,6 +357,69 @@ function blocoSocial(e){
   return partes.length ? partes.join("<br>") : "Não achado";
 }
 
+function ehProva(e){ return e.prova || String(e.id||"").indexOf("prova-")===0; }
+function linhaAvaliacao(e){
+  var aval = (e.avaliacao!=null && e.avaliacao!=="")
+    ? String(e.avaliacao).replace(".",",") + ' <span class="estrela">★</span> (' + esc(e.qtd||0) + ")"
+    : "Sem avaliação";
+  return aval + (e.categoria ? " · " + esc(e.categoria) : "");
+}
+function linhaLocal(e){
+  var partes = [];
+  if(e.horario){
+    var classe = /^fechado/i.test(e.horario) ? "fechado" : "aberto";
+    partes.push('<span class="'+classe+'">'+esc(e.horario)+"</span>");
+  }
+  var endereco = [e.endereco, e.cidade, e.estado].filter(Boolean).join(", ");
+  if(endereco) partes.push(esc(endereco));
+  return partes.join(" · ");
+}
+function pilulas(e){
+  var botoes = [];
+  var destino = encodeURIComponent([e.endereco||e.nome, e.cidade, e.estado].filter(Boolean).join(", "));
+  if(e.telefone) botoes.push('<a class="pilula" href="tel:+55'+soDigitos(e.telefone)+'">☎ Ligar</a>');
+  botoes.push('<a class="pilula" href="https://www.google.com/maps/dir/?api=1&destination='+destino+'" target="_blank" rel="noopener">➤ Rotas</a>');
+  if(siteDeVerdade(e.site)) botoes.push('<a class="pilula" href="'+esc(e.site)+'" target="_blank" rel="noopener">◎ Site</a>');
+  else if(e.site) botoes.push('<span class="pilula semsite">Sem site, só rede social</span>');
+  else botoes.push('<span class="pilula semsite">Sem site</span>');
+  if(ehCelular(e.telefone) && !e.naoAbordar)
+    botoes.push('<a class="pilula" href="https://wa.me/55'+soDigitos(e.telefone)+'" target="_blank" rel="noopener">WhatsApp</a>');
+  return '<div class="pilulas">' + botoes.join("") + "</div>";
+}
+function notaDiscreta(e){
+  var n = nota(e);
+  var motivo = n.motivos.length ? n.motivos[0] : "";
+  return '<p class="nota-discreta">Oportunidade <b>' + n.valor + "</b>" + (motivo ? " · " + esc(motivo) : "") + "</p>";
+}
+function verTudo(e){
+  var hist = (e.historico && e.historico.length)
+    ? e.historico.map(esc).join("<br>") : "Sem registro ainda.";
+  return '<details class="vertudo"><summary>Ver tudo</summary><div class="blocos">'
+    + '<div class="bloco"><span class="rotulo">Site</span>'+blocoSite(e)+"</div>"
+    + '<div class="bloco"><span class="rotulo">Telefone</span>'+esc(e.telefone||"Não achado")+"</div>"
+    + '<div class="bloco"><span class="rotulo">WhatsApp</span>'+blocoWhats(e)+"</div>"
+    + '<div class="bloco"><span class="rotulo">Mídia social</span>'+blocoSocial(e)+"</div>"
+    + '<div class="bloco"><span class="rotulo">E-mail</span>'+(e.email ? esc(e.email) : "Não achado")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+" com "+esc(e.qtd)+" avaliações</div>"
+    + '<div class="bloco"><span class="rotulo">Nota de oportunidade</span><span class="nota">'+nota(e).valor+'</span><div class="motivos">'+esc(nota(e).motivos.join("; "))+"</div></div>"
+    + '<div class="bloco"><span class="rotulo">Horário de funcionamento</span>'+esc(e.horario||"Não mostrado na ficha")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Anuncia no Google</span>'+(e.anuncia?"Sim, sinal na ficha":"Sem sinal na ficha, não inventado")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Etiquetas</span>'+esc(e.etiquetas||"Nenhuma")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Responsável</span>'+esc(e.responsavel||"Não definido")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Próxima ação</span>'+esc(e.acao||"Revisar e abordar")+(e.retorno?" em "+esc(e.retorno):"")+"</div>"
+    + '<div class="bloco"><span class="rotulo">Etapa no funil</span>'+esc(etapaDe(e))+"</div>"
+    + '<div class="bloco"><span class="rotulo">Mensagem preparada, revisar antes de enviar</span>'+esc(mensagemDe(e))+"</div>"
+    + '<div class="bloco"><span class="rotulo">Histórico</span>'+hist+"</div>"
+    + "</div>"
+    + '<div class="mini-form" data-cartao="'+esc(e.id)+'">'
+    + '<input type="date" data-campo="retorno" value="'+esc(e.retorno||"")+'" aria-label="Data do retorno">'
+    + '<input data-campo="acao" placeholder="Próxima ação" value="'+esc(e.acao||"")+'">'
+    + '<input data-campo="etiquetas" placeholder="Etiquetas" value="'+esc(e.etiquetas||"")+'">'
+    + '<input data-campo="responsavel" placeholder="Responsável" value="'+esc(e.responsavel||"")+'">'
+    + '<button class="botao" type="button" data-guardar="'+esc(e.id)+'">Guardar retorno, etiquetas e responsável</button></div>'
+    + "</details>";
+}
+
 function normalizar(t){
   return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 }
@@ -444,32 +520,15 @@ function desenharEmpresas(){
     return;
   }
   caixa.innerHTML = lista.map(function(e){
-    var n = nota(e);
     return '<article class="empresa" data-endereco="'+esc(e.endereco)+', '+esc(e.cidade)+', '+esc(e.estado)+'">'
-      + "<h3>"+esc(e.nome)+'<span class="selo prova">prova</span>'
+      + "<h3>"+esc(e.nome)
+      + (ehProva(e) ? '<span class="selo prova">prova</span>' : "")
       + (e.naoAbordar ? '<span class="selo naoabordar">não abordar</span>' : "") + "</h3>"
-      + '<div class="endereco">'+esc(e.categoria)+" | "+esc(e.endereco)+", "+esc(e.cidade)+", "+esc(e.estado)+" | nicho: "+esc(e.nicho)+"</div>"
-      + '<div class="blocos">'
-      + '<div class="bloco"><span class="rotulo">Site</span>'+blocoSite(e)+"</div>"
-      + '<div class="bloco"><span class="rotulo">Telefone</span>'+esc(e.telefone)+"</div>"
-      + '<div class="bloco"><span class="rotulo">WhatsApp</span>'+blocoWhats(e)+"</div>"
-      + '<div class="bloco"><span class="rotulo">Mídia social</span>'+blocoSocial(e)+"</div>"
-      + '<div class="bloco"><span class="rotulo">E-mail</span>'+(e.email ? esc(e.email) : "Não achado")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+" com "+esc(e.qtd)+" avaliações</div>"
-      + '<div class="bloco"><span class="rotulo">Nota de oportunidade</span><span class="nota">'+n.valor+'</span><div class="motivos">'+esc(n.motivos.join("; "))+"</div></div>"
-      + '<div class="bloco"><span class="rotulo">Horário de funcionamento</span>'+esc(e.horario||"Não mostrado na ficha")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Anuncia no Google</span>'+(e.anuncia?"Sim, sinal na ficha":"Sem sinal na ficha, não inventado")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Etiquetas</span>'+esc(e.etiquetas||"Nenhuma")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Responsável</span>'+esc(e.responsavel||"Não definido")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Próxima ação</span>'+esc(e.acao||"Revisar e abordar")+(e.retorno?" em "+esc(e.retorno):"")+"</div>"
-      + '<div class="bloco"><span class="rotulo">Etapa no funil</span>'+esc(etapaDe(e))+"</div>"
-      + '<details><summary>Mensagem preparada, revisar antes de enviar</summary><p>'+esc(mensagemDe(e))+"</p></details>"
-      + '<div class="mini-form" data-cartao="'+esc(e.id)+'">'
-      + '<input type="date" data-campo="retorno" value="'+esc(e.retorno||"")+'" aria-label="Data do retorno">'
-      + '<input data-campo="acao" placeholder="Próxima ação" value="'+esc(e.acao||"")+'">'
-      + '<input data-campo="etiquetas" placeholder="Etiquetas" value="'+esc(e.etiquetas||"")+'">'
-      + '<input data-campo="responsavel" placeholder="Responsável" value="'+esc(e.responsavel||"")+'">'
-      + '<button class="botao" type="button" data-guardar="'+esc(e.id)+'">Guardar retorno, etiquetas e responsável</button></div>'
+      + '<div class="linha-meta">'+linhaAvaliacao(e)+"</div>"
+      + '<div class="linha-local">'+linhaLocal(e)+"</div>"
+      + pilulas(e)
+      + notaDiscreta(e)
+      + verTudo(e)
       + "</article>";
   }).join("");
   caixa.querySelectorAll("[data-guardar]").forEach(function(botao){
@@ -485,7 +544,8 @@ function desenharEmpresas(){
   });
   var cartoes = caixa.querySelectorAll(".empresa");
   for(var i=0;i<cartoes.length;i++){
-    cartoes[i].addEventListener("click", function(){
+    cartoes[i].addEventListener("click", function(ev){
+      if(ev.target.closest("a,summary,input,button,select,textarea,label,details")) return;
       var endereco = this.getAttribute("data-endereco");
       document.getElementById("mapa").src = "https://www.google.com/maps?q="+encodeURIComponent(endereco)+"&output=embed";
       document.getElementById("mapaTitulo").textContent = endereco;

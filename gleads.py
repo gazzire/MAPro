@@ -1245,6 +1245,44 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         selos = '<span class="selo prova">prova</span>' if e["prova"] else ""
         if e["nao_abordar"]:
             selos += '<span class="selo nao">não abordar</span>'
+        # Cartao simples igual a lista do Google: nome, avaliacao, endereco
+        # e botoes em pilula. O resto fica atras do toque Ver tudo.
+        if e["avaliacao"] is not None:
+            linha_meta = (str(e["avaliacao"]).replace(".", ",") +
+                          ' <span class="estrela">★</span> (' +
+                          str(e["qtd_avaliacoes"] or 0) + ")")
+        else:
+            linha_meta = "Sem avaliação"
+        if e["categoria"]:
+            linha_meta += " · " + esc(e["categoria"])
+        partes_local = []
+        if e["horario"]:
+            classe_h = "fechado" if e["horario"].strip().lower().startswith("fechado") else "aberto"
+            partes_local.append('<span class="' + classe_h + '">' + esc(e["horario"]) + "</span>")
+        endereco = ", ".join(x for x in [e["endereco"], e["cidade"], e["estado"]] if x)
+        if endereco:
+            partes_local.append(esc(endereco))
+        destino = quote_plus(", ".join(x for x in
+                             [e["endereco"] or e["nome"], e["cidade"], e["estado"]] if x))
+        pilulas = []
+        if e["telefone"]:
+            pilulas.append('<a class="pilula" href="tel:+55' + so_digitos(e["telefone"]) +
+                           '">☎ Ligar</a>')
+        pilulas.append('<a class="pilula" href="https://www.google.com/maps/dir/?api=1'
+                       '&destination=' + destino + '" target="_blank" rel="noopener">➤ Rotas</a>')
+        if codigo_site == "tem":
+            pilulas.append('<a class="pilula" href="' + esc(e["site"]) +
+                           '" target="_blank" rel="noopener">◎ Site</a>')
+        elif codigo_site == "so_rede_social":
+            pilulas.append('<span class="pilula semsite">Sem site, só rede social</span>')
+        else:
+            pilulas.append('<span class="pilula semsite">Sem site</span>')
+        if whatsapp and not e["nao_abordar"]:
+            pilulas.append('<a class="pilula" href="' + whatsapp +
+                           '" target="_blank" rel="noopener">WhatsApp</a>')
+        motivo_curto = (e["motivos"] or "").split(", ")[0]
+        nota_discreta = ('<p class="nota-discreta">Oportunidade <b>' + str(e["nota"]) +
+                         "</b>" + (" · " + esc(motivo_curto) if motivo_curto else "") + "</p>")
         blocos = []
         for rotulo, valor in blocos_empresa(empresa):
             conteudo = esc(valor)
@@ -1259,11 +1297,37 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                 classe += " site-" + codigo_site
             blocos.append('<div class="' + classe + '"><span class="rotulo">' + esc(rotulo) +
                           '</span><span class="valor">' + conteudo + "</span></div>")
+        historico = con.execute(
+            "SELECT quando, texto FROM historico WHERE empresa_id = ? ORDER BY id",
+            (e["id"],)).fetchall()
+        hist_html = "<br>".join(esc(h["quando"]) + ": " + esc(h["texto"]) for h in historico) \
+            or "Sem registro ainda."
+        blocos.append('<div class="bloco"><span class="rotulo">Mensagem preparada, '
+                      'revisar antes de enviar</span><span class="valor">' +
+                      esc(e["mensagem"] or "") + "</span></div>")
+        blocos.append('<div class="bloco"><span class="rotulo">Histórico</span>'
+                      '<span class="valor">' + hist_html + "</span></div>")
+        formularios = (
+            '<form method="post" action="/retorno" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<label>Retorno <input type="date" name="data" value="' +
+            esc(e["proxima_acao_data"] or "") + '"></label>'
+            '<input name="acao" placeholder="Próxima ação" value="' +
+            esc(e["proxima_acao"] or "") + '"><button type="submit">Agendar</button></form>'
+            '<form method="post" action="/etiquetas" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<input name="etiquetas" placeholder="Etiquetas, separadas por vírgula" value="' +
+            esc(e["etiquetas"] or "") + '">'
+            '<input name="responsavel" placeholder="Responsável" value="' +
+            esc(e["responsavel"] or "") + '"><button type="submit">Guardar</button></form>')
         return ('<article class="empresa" tabindex="0" data-mapa="' + esc(url_mapa_empresa(empresa)) +
-                '" onclick="apontarMapa(this)"><header><strong>' + esc(e["nome"]) + "</strong>" +
-                selos + '<span class="nota">' + str(e["nota"]) + "</span></header>" +
-                '<p class="local">' + esc(", ".join(x for x in [e["bairro"], e["cidade"], e["estado"]] if x)) +
-                " | " + esc(e["categoria"]) + "</p>" + "".join(blocos) + "</article>")
+                '" onclick="apontarMapa(this, event)"><h3>' + esc(e["nome"]) + selos + "</h3>" +
+                '<div class="linha-meta">' + linha_meta + "</div>" +
+                '<div class="linha-local">' + " · ".join(partes_local) + "</div>" +
+                '<div class="pilulas">' + "".join(pilulas) + "</div>" +
+                nota_discreta +
+                '<details class="vertudo"><summary>Ver tudo</summary>' +
+                "".join(blocos) + formularios + "</details></article>")
 
     # Bairro em foco na tela visual: o do filtro, senão o da primeira empresa.
     bairro_foco = bairro or (linhas[0]["bairro"] if linhas else "")
@@ -1286,7 +1350,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
     tela_visual = ('<section class="visual"><div class="lado-mapa"><h2>Mapa: ' +
                    esc(", ".join(x for x in [bairro_foco, cidade_foco, estado_foco] if x) or "bairro") +
                    "</h2>" + mapa_html + '</div><div class="lado-empresas"><h2>Empresas do bairro (' +
-                   str(len(do_bairro)) + '), informação separada</h2>' + lista_html + "</div></section>")
+                   str(len(do_bairro)) + '), lista simples igual à do Google</h2>' + lista_html + "</div></section>")
 
     colunas = "".join(
         '<section class="coluna" data-etapa="' + etapa + '"><h2>' + etapa +
@@ -1411,6 +1475,18 @@ button{background:#f5c518;color:#111;border:0;border-radius:8px;padding:10px 14p
 .empresa{background:#171d24;border:1px solid #26303b;border-radius:12px;padding:12px;margin-bottom:12px;cursor:pointer}
 .empresa.destacada{border-color:#f5c518;box-shadow:0 0 0 2px #f5c518}
 .empresa header{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.empresa h3{margin:0 0 2px;font-size:20px;font-weight:400}
+.linha-meta{color:#9fb0c0;font-size:14px;margin:2px 0}
+.linha-meta .estrela{color:#f5c518}
+.linha-local{color:#9fb0c0;font-size:14px;margin:2px 0 12px}
+.aberto{color:#7ee2a0;font-weight:700}.fechado{color:#ff8a7a;font-weight:700}
+.pilulas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.pilula{display:inline-flex;align-items:center;gap:6px;border:1px solid #33404e;border-radius:999px;padding:7px 15px;font-size:14px;color:#7ab8ff;text-decoration:none;font-family:system-ui,sans-serif}
+.pilula:hover{border-color:#7ab8ff}
+.pilula.semsite{color:#ff8a7a;font-weight:700}
+.nota-discreta{color:#9fb0c0;font-size:13.5px;font-style:italic;margin:0}
+.nota-discreta b{color:#f5c518;font-style:normal}
+details.vertudo{margin-top:8px}details.vertudo>summary{font-size:14px;font-family:system-ui,sans-serif;cursor:pointer;color:#7ab8ff}
 .empresa .local{color:#9fb0c0;font-size:12px;margin:4px 0 8px}
 .bloco{display:flex;gap:10px;padding:6px 0;border-top:1px solid #26303b;font-size:13px}
 .bloco .rotulo{min-width:150px;color:#9fb0c0;font-weight:700}
@@ -1508,7 +1584,8 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 <p>Arraste a faixa para o lado para ver as sete etapas sendo utilizadas. Segure a alça do cartão e arraste para outra etapa: soltar muda a etapa, fica guardado no histórico e alimenta a agenda e o relatório. Quem preferir, usa os botões de etapa no cartão. Tudo dentro da própria ferramenta, nenhum CRM de fora.</p></section>
 <main class="funil" id="funil">""" + colunas + """</main>
 <script>
-function apontarMapa(cartao){
+function apontarMapa(cartao, ev){
+  if(ev && ev.target.closest('a,summary,input,button,select,textarea,label,details')) return;
   document.querySelectorAll('.empresa.destacada').forEach(function(c){ c.classList.remove('destacada'); });
   cartao.classList.add('destacada');
   var mapa = document.getElementById('mapa');
