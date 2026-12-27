@@ -1379,6 +1379,11 @@ def main():
              and "playwright install chromium" in _bat_texto
              and "start \"\" \"https://gazzire.github.io/MAPro/\"" in _bat_texto)
 
+    _padrao = (Path(__file__).parent / "docs" / "PADRAO-DE-ENTRADA.md").read_text(encoding="utf-8")
+    conferir("padrao de entrada lido das tres ferramentas e adotado",
+             all(nome in _padrao for nome in ("gosom", "garimpo", "geoleadscraper"))
+             and "um arquivo só" in _padrao and "Sem compactado" in _padrao)
+
     con.close()
 
     print()
