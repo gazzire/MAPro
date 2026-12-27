@@ -363,3 +363,13 @@ O caminho, de 1 a 6, com o estado de cada item:
 4. Mensagem pronta por setor, posto bandeira branca, escola particular, hospital filantrópico e nicho geral, sempre rascunho para revisão manual: feito.
 5. Primeiro uso em um minuto, abertura zerada guiando estado, cidade, bairro e nicho em passos curtos até o primeiro resultado: feito.
 6. Caso real de uso, com resultado medido: depende do item 1 e do caso de quem usar. Nenhum caso nem resultado inventado aqui.
+
+## Arquitetura, sem ilha
+
+O aplicativo local é separado em módulos claros que se cruzam: `mapro_regras.py`
+com as regras puras, site de verdade, celular, CNPJ, CEP interno e nota;
+`mapro_fontes.py` com IBGE, OpenStreetMap e ViaCEP; e `gleads.py` com coleta,
+CRM, bases oficiais e tela. Google, Receita, bases oficiais, CRM, agenda e
+relatório leem e escrevem no mesmo cadastro da empresa: achada num lado, ela
+aparece enriquecida no outro, e divergência continua sinal visível. A página e
+o aplicativo local seguem as mesmas regras, conferidas por teste de fonte única.

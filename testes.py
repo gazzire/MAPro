@@ -743,6 +743,28 @@ def main():
              and empresa_crm["etapa"] == "Novo", dict(empresa_crm))
     _, criado_de_novo = gleads.entrar_base_no_crm(con, item_posto["id"])
     conferir("entrar de novo nao duplica no CRM", criado_de_novo is False)
+    # Cruzamento sem ilha: base oficial, Receita, CRM, agenda e relatorio
+    # leem e escrevem no mesmo cadastro da empresa.
+    gleads.enviar_selecionadas_crm(con, [id_crm])
+    gleads.guardar_cnpj(con, id_crm, "19.131.243/0001-97",
+                        baixar=lambda url: resposta_ativa)
+    gleads.mudar_etapa(con, id_crm, "Qualificado")
+    gleads.definir_retorno(con, id_crm, "Ligar para o posto", "2026-12-28")
+    cruzada = dict(con.execute("SELECT * FROM empresas WHERE id = ?",
+                               (id_crm,)).fetchone())
+    conferir("cruzamento: base, Receita, CRM, agenda e relatorio no mesmo cadastro",
+             "Base oficial: ANP" in cruzada["origem"]
+             and cruzada["cnpj"] == "19.131.243/0001-97"
+             and cruzada["receita_situacao"] == "ATIVA"
+             and cruzada["receita_mei"] == 1
+             and cruzada["etapa"] == "Qualificado"
+             and any(a["id"] == id_crm for a in
+                     gleads.agenda_retornos(con, hoje=date(2026, 12, 27))["proximas"]
+                     + gleads.agenda_retornos(con, hoje=date(2026, 12, 27))["hoje"]
+                     + gleads.agenda_retornos(con, hoje=date(2026, 12, 27))["atrasadas"])
+             and gleads.relatorio(con)["mei"] >= 1
+             and len(gleads.divergencias_fontes(cruzada)) >= 1,
+             cruzada)
     fatiado = gleads.exportar_base_fatiada(con, "postos", "MG", "Belo Horizonte")
     conferir("arquivo fatiado para a pagina do GitHub",
              "Bandeira branca" in fatiado and "codigo_fonte" in fatiado)
@@ -1024,6 +1046,11 @@ def main():
                  "Menu inteiro a esquerda", "position:fixed", "width:248px",
                  "padding-left:248px", ">Empresas</button>", "flex-direction:column")))
 
+    conferir("fonte unica: regras da pagina iguais as do aplicativo local",
+             all(d in pagina_nicho for d in gleads.NAO_E_SITE)
+             and all(e in pagina_nicho for e in gleads.ETAPAS)
+             and gleads.calcular_nota is not None
+             and gleads.url_cidades_ibge("MG").endswith("/MG/municipios?orderBy=nome"))
     conferir("contagem do Maps fora da frente do cartao nas duas telas",
              "esc(e.qtd||0)" not in pagina_nicho
              and 'str(e["qtd_avaliacoes"] or 0) + ")"' not in tela_nicho)

@@ -483,7 +483,8 @@ function restaurarRascunho(){
 function siteDeVerdade(site){
   if(!site) return false;
   var s = site.toLowerCase();
-  return !(s.indexOf("instagram.com")>-1 || s.indexOf("facebook.com")>-1 || s.indexOf("linktr.ee")>-1 || s.indexOf("wa.me")>-1 || s.indexOf("whatsapp")>-1);
+  var naoESite=["instagram.com","facebook.com","fb.com","linktr.ee","linktree","wa.me","api.whatsapp.com","whatsapp.com","tiktok.com","youtube.com","sites.google.com","negocio.site","beacons.ai"];
+  return !naoESite.some(function(d){ return s.indexOf(d)>-1; });
 }
 function soDigitos(t){ return (t||"").replace(/\D/g,""); }
 function ehCelular(t){ var d = soDigitos(t); return d.length===11 && d.charAt(2)==="9"; }
