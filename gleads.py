@@ -2697,7 +2697,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
   if(metaTema) metaTema.setAttribute("content", tema==="claro" ? "#f7f4ec" : "#0c0f14");
 })();
 </script>
-<title>MAPro, garimpo com CRM dentro</title>
+<title>MAPro - Web Scraping</title>
 <style>
 :root{--raio:16px;--espaco-1:8px;--espaco-2:16px;--espaco-3:24px;--espaco-4:36px;--fonte-titulo:Georgia,'Times New Roman',serif;--fonte-texto:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--fundo:#0c0f14;--painel:#151a22;--painel2:#1d242f;--campo:#0f141c;--texto:#f5f2ea;--suave:#c2cad6;--linha:#39434f;--linha-forte:#55626f;--destaque:#ffc42e;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#5ee08d;--vermelho:var(--vermelho);--azul:#8fc2ff;--placeholder:#93a1b1;--selo-prova-fundo:#453610;--selo-prova-texto:#ffd45e;--selo-nao-fundo:#4a1712;--selo-nao-texto:#ffb0a3;--aviso-fundo:#2b2110;--sombra:0 14px 34px rgba(0,0,0,.55);color-scheme:dark}
 html[data-tema="claro"]{--fundo:#f7f4ec;--painel:#ffffff;--painel2:#f1ebdd;--campo:#ffffff;--texto:#171c24;--suave:#3f4a59;--linha:#c9bfa8;--linha-forte:#8d8271;--destaque:#7c5600;--destaque-fundo:#f5b921;--destaque-texto:#1a1202;--verde:#0d6b34;--vermelho:#b42318;--azul:#0b4f9e;--placeholder:#5d6875;--selo-prova-fundo:#fbe9b7;--selo-prova-texto:#6b4a00;--selo-nao-fundo:#fbd9d3;--selo-nao-texto:#8f1d12;--aviso-fundo:#fdf3d8;--sombra:0 14px 34px rgba(60,45,10,.28);color-scheme:light}
@@ -2793,7 +2793,7 @@ form.garimpo input,form.garimpo select{padding:13px 15px;font-size:16px;border-r
 @media(max-width:900px){header.topo,form.garimpo,.visual,.funil{padding-left:18px;padding-right:18px}.painel{margin-left:18px;margin-right:18px}}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style></head><body>
-<header class="topo">""" + botao_planilha + """<h1>MAPro</h1>
+<header class="topo">""" + botao_planilha + """<h1>MAPro</h1><p class="sub">Web Scraping</p>
 <p><button class="secundario" type="button" id="tema" aria-pressed="false" onclick="alternarTema()">☀ Modo claro</button>
 <button class="secundario" type="button" onclick="alternarLetras()">Letras grandes</button></p>
 <p class="sub">Melhor no computador. Seus dados ficam só neste computador.</p></header>
