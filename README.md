@@ -201,3 +201,14 @@ de celular. Foco só no Google: nada de raspagem de Instagram.
 - gleads.db: o banco local com as empresas, o histórico e os lotes.
 - prova_ficha.html: página de prova de uma ficha, usada nos testes de leitura.
 - requirements.txt: a única dependência, Playwright, gratuita.
+
+## Interface no GitHub Pages
+
+A interface também vive em docs/index.html, para abrir no celular e no
+computador pelo GitHub Pages. Quando o Pages estiver ligado nas
+configurações do repositório, escolhendo a pasta docs do ramo main, o
+endereço da interface é https://gazzire.github.io/MAPro/
+
+## Licença
+
+MIT, uso livre para todos. Veja o arquivo LICENSE.

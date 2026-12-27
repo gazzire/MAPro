@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAPro | Garimpo no Google Maps com CRM próprio</title>
+<style>
+  :root{--fundo:#0f1420;--painel:#171e2e;--painel2:#1e2740;--texto:#eef2f8;--suave:#9fb0c7;--linha:#2a3652;--destaque:#ffb020;--verde:#2ecc71;--vermelho:#ff5c5c;--azul:#4da3ff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--linha);flex-wrap:wrap}
+  header h1{margin:0;font-size:26px;letter-spacing:.5px}
+  header h1 span{color:var(--destaque)}
+  header p{margin:2px 0 0;color:var(--suave);font-size:14px}
+  .botao{background:var(--painel2);color:var(--texto);border:1px solid var(--linha);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
+  .botao:hover{border-color:var(--destaque)}
+  .botao.forte{background:var(--destaque);color:#1a1200;border-color:var(--destaque);font-weight:700}
+  main{padding:16px 20px 40px;max-width:1400px;margin:0 auto}
+  .aviso{background:#2a2110;border:1px solid #6b5316;color:#ffd98a;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px}
+  .cartao{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:16px}
+  .cartao h2{margin:0 0 6px;font-size:18px}
+  .cartao .sub{color:var(--suave);font-size:14px;margin:0 0 14px}
+  form.garimpo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:6px}
+  form.garimpo input{background:var(--painel2);border:1px solid var(--linha);border-radius:10px;color:var(--texto);padding:11px 12px;font-size:15px;width:100%}
+  form.garimpo .acoes{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #recado{font-size:14px}
+  #recado.erro{color:var(--vermelho)}
+  #recado.ok{color:var(--verde)}
+  .fila{margin-top:12px;font-size:14px;color:var(--suave)}
+  .fila b{color:var(--texto)}
+  .visual{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .mapa iframe{width:100%;height:460px;border:0;border-radius:12px;background:var(--painel2)}
+  .mapa .limite{color:var(--suave);font-size:13px;margin-top:8px}
+  .empresa{background:var(--painel2);border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:12px;cursor:pointer}
+  .empresa:hover{border-color:var(--azul)}
+  .empresa h3{margin:0 0 4px;font-size:16px}
+  .selo{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .selo.prova{background:#3a2f10;color:var(--destaque)}
+  .selo.naoabordar{background:#3d1414;color:var(--vermelho)}
+  .endereco{color:var(--suave);font-size:13px;margin-bottom:10px}
+  .blocos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bloco{background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:8px 10px;font-size:13px;word-break:break-word}
+  .bloco .rotulo{display:block;color:var(--suave);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
+  .bloco a{color:var(--azul);text-decoration:none}
+  .sem{color:var(--vermelho);font-weight:700}
+  .tem{color:var(--verde);font-weight:700}
+  .nota{font-size:20px;font-weight:800;color:var(--destaque)}
+  .motivos{color:var(--suave);font-size:12px}
+  .funil{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+  .coluna{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-height:120px}
+  .coluna h3{margin:0 0 10px;font-size:14px;color:var(--suave);text-transform:uppercase;letter-spacing:.6px}
+  .mini{background:var(--painel2);border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px}
+  .mini b{display:block;font-size:14px;margin-bottom:2px}
+  .mini .meta{color:var(--suave);font-size:12px;margin-bottom:8px}
+  .mini select{width:100%;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:8px;padding:7px;font-size:13px}
+  footer{color:var(--suave);font-size:13px;padding:0 20px 30px;max-width:1400px;margin:0 auto}
+  footer a{color:var(--azul)}
+  @media (max-width:900px){
+    form.garimpo{grid-template-columns:1fr 1fr}
+    .visual{grid-template-columns:1fr}
+    .mapa iframe{height:320px}
+    .blocos{grid-template-columns:1fr}
+    main{padding:12px 12px 32px}
+    header{padding:14px 12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MA<span>Pro</span></h1>
+    <p>Garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio.</p>
+  </div>
+  <button class="botao" id="baixar" type="button">Baixar planilha</button>
+</header>
+<main>
+  <div class="aviso">Esta é a interface do MAPro ativa no GitHub, com empresas de prova claramente marcadas. A coleta de verdade roda no aplicativo local, na máquina da pessoa, com navegador de verdade, um bairro por vez e parada no CAPTCHA. Aqui nada é raspado e nenhuma mensagem é enviada.</div>
+
+  <section class="cartao">
+    <h2>Novo garimpo</h2>
+    <p class="sub">Primeiro se situe: estado, depois cidade. O bairro é o recorte principal do garimpo, ele fatia o processo em vez de vir tudo bruto. Estado, cidade, bairro e nicho são os quatro obrigatórios juntos, não pode separar. Para enfileirar vários bairros da mesma cidade, separe por vírgula.</p>
+    <form class="garimpo" id="formulario" novalidate>
+      <label>1. Estado (obrigatório)<input id="estado" placeholder="MG" value="MG"></label>
+      <label>2. Cidade (obrigatório)<input id="cidade" placeholder="Belo Horizonte" value="Belo Horizonte"></label>
+      <label>3. Bairro, o recorte do garimpo (obrigatório)<input id="bairro" placeholder="Savassi, Lourdes" value="Savassi"></label>
+      <label>4. Nicho (obrigatório)<input id="nicho" placeholder="clínica odontológica" value="clínica odontológica"></label>
+      <div class="acoes">
+        <button class="botao forte" type="submit">Montar garimpo</button>
+        <span id="recado"></span>
+      </div>
+    </form>
+    <div class="fila" id="fila"></div>
+  </section>
+
+  <section class="visual">
+    <div class="cartao mapa">
+      <h2>Mapa do bairro</h2>
+      <p class="sub" id="mapaTitulo">Savassi, Belo Horizonte, MG</p>
+      <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="https://www.google.com/maps?q=Savassi%2C%20Belo%20Horizonte%2C%20MG&output=embed"></iframe>
+      <p class="limite">O mapa busca bairro, cidade e estado, que é a busca que faz o Google desenhar o contorno do bairro quando ele reconhece o bairro como lugar. Se não reconhecer, mostra a região sem a linha do contorno. Clicar numa empresa aponta o mapa para o endereço dela.</p>
+    </div>
+    <div class="cartao">
+      <h2>Empresas do bairro em foco</h2>
+      <p class="sub">Informação separada em blocos: site, telefone, WhatsApp, mídia social, e-mail, avaliação e nota de oportunidade com motivos. Instagram, Facebook, Linktree e WhatsApp não contam como site.</p>
+      <div id="empresas"></div>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>Funil do CRM próprio</h2>
+    <p class="sub">A empresa encontrada já nasce aqui dentro, sem planilha no meio. Mudar a etapa no cartão move a empresa de coluna e fica guardado no navegador desta pessoa. Planilha só pelo botão Baixar planilha, quando a pessoa quiser.</p>
+    <div class="funil" id="funil"></div>
+  </section>
+</main>
+<footer>
+  MAPro, código aberto no GitHub: <a href="https://github.com/gazzire/MAPro">github.com/gazzire/MAPro</a>. Foco só no Google. Mensagem preparada só sai depois de revisão manual, nenhum disparo automático.
+</footer>
+
+<script>
+var ETAPAS = ["Novo","Qualificado","Abordado","Respondeu","Reunião","Cliente","Descartado"];
+var EMPRESAS = [
+  {id:"prova-003",nome:"Dentista Popular Savassi (prova)",telefone:"(31) 97654-3003",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Pernambuco, 45, Savassi",categoria:"Dentista",avaliacao:3.7,qtd:18,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false},
+  {id:"prova-004",nome:"Implantes Prime (prova)",telefone:"(31) 96543-4004",site:"https://linktr.ee/implantesprime",email:"",instagram:"@implantesprime",facebook:"",endereco:"Rua Sergipe, 300, Savassi",categoria:"Clínica odontológica",avaliacao:4.2,qtd:64,estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica",naoAbordar:false},
+  {id:"prova-001",nome:"Clínica Sorriso Vivo (prova)",telefone:"(31) 98765-1001",site:"https://instagram.com/clinicasorrisovivo",email:"",instagram:"@clinicasorrisovivo",facebook:"",endereco:"Rua das Flores, 120, Centro",categoria:"Clínica odontológica",avaliacao:4.8,qtd:210,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false},
+  {id:"prova-002",nome:"Odonto Center BH (prova)",telefone:"(31) 3222-2002",site:"https://odontocenterbh.com.br",email:"contato@odontocenterbh.com.br",instagram:"@odontocenterbh",facebook:"",endereco:"Av. Afonso Pena, 900, Centro",categoria:"Clínica odontológica",avaliacao:4.6,qtd:540,estado:"MG",cidade:"Belo Horizonte",bairro:"Centro",nicho:"clínica odontológica",naoAbordar:false},
+  {id:"prova-005",nome:"OrthoKids BH (prova)",telefone:"(31) 3333-5005",site:"https://orthokidsbh.com.br",email:"",instagram:"@orthokidsbh",facebook:"",endereco:"Av. do Contorno, 1500, Lourdes",categoria:"Ortodontia",avaliacao:4.9,qtd:320,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:true},
+  {id:"prova-006",nome:"Sorriso Fácil Lourdes (prova)",telefone:"(31) 95432-6006",site:"",email:"",instagram:"",facebook:"",endereco:"Rua Marília de Dirceu, 80, Lourdes",categoria:"Dentista",avaliacao:4.1,qtd:9,estado:"MG",cidade:"Belo Horizonte",bairro:"Lourdes",nicho:"clínica odontológica",naoAbordar:false}
+];
+var foco = {estado:"MG",cidade:"Belo Horizonte",bairro:"Savassi",nicho:"clínica odontológica"};
+
+function siteDeVerdade(site){
+  if(!site) return false;
+  var s = site.toLowerCase();
+  return !(s.indexOf("instagram.com")>-1 || s.indexOf("facebook.com")>-1 || s.indexOf("linktr.ee")>-1 || s.indexOf("wa.me")>-1 || s.indexOf("whatsapp")>-1);
+}
+function soDigitos(t){ return (t||"").replace(/\D/g,""); }
+function ehCelular(t){ var d = soDigitos(t); return d.length===11 && d.charAt(2)==="9"; }
+function nota(e){
+  var n = 0, motivos = [];
+  if(!e.site){ n += 40; motivos.push("não tem site"); }
+  else if(!siteDeVerdade(e.site)){ n += 30; motivos.push("só rede social, não conta como site"); }
+  if(ehCelular(e.telefone)){ n += 20; motivos.push("tem celular, dá para chamar no WhatsApp"); }
+  if(e.avaliacao && e.avaliacao < 4.0){ n += 20; motivos.push("avaliação baixa no Google"); }
+  if(e.qtd && e.qtd < 30){ n += 10; motivos.push("poucas avaliações"); }
+  if(e.instagram){ n += 10; motivos.push("tem Instagram ativo para abordar"); }
+  if(n > 100) n = 100;
+  return {valor:n, motivos:motivos};
+}
+function etapasGuardadas(){
+  try { return JSON.parse(localStorage.getItem("mapro-etapas") || "{}"); } catch(err){ return {}; }
+}
+function guardarEtapa(id, etapa){
+  var m = etapasGuardadas(); m[id] = etapa;
+  try { localStorage.setItem("mapro-etapas", JSON.stringify(m)); } catch(err){}
+}
+function etapaDe(e){ return etapasGuardadas()[e.id] || "Novo"; }
+function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function blocoSite(e){
+  if(!e.site) return '<span class="sem">Não tem site</span>';
+  if(!siteDeVerdade(e.site)) return '<span class="sem">Só rede social, não conta como site</span><br><a href="'+esc(e.site)+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
+  return '<span class="tem">Tem site</span><br><a href="'+esc(e.site)+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
+}
+function blocoWhats(e){
+  if(!ehCelular(e.telefone)) return "Não, telefone fixo ou sem celular";
+  if(e.naoAbordar) return "Sim, mas marcado não abordar";
+  return 'Sim, <a href="https://wa.me/55'+soDigitos(e.telefone)+'" target="_blank" rel="noopener">abrir conversa manual</a>';
+}
+function blocoSocial(e){
+  var partes = [];
+  if(e.instagram) partes.push("Instagram "+esc(e.instagram));
+  if(e.facebook) partes.push("Facebook "+esc(e.facebook));
+  return partes.length ? partes.join("<br>") : "Não achado";
+}
+
+function desenharEmpresas(){
+  var lista = EMPRESAS.filter(function(e){ return e.bairro.toLowerCase()===foco.bairro.toLowerCase(); });
+  var caixa = document.getElementById("empresas");
+  if(!lista.length){
+    caixa.innerHTML = "<p class='sub'>Nenhuma empresa de prova neste bairro. As empresas de prova estão em Savassi, Centro e Lourdes. A coleta de verdade, no aplicativo local, enche esta lista com o bairro que você escolher.</p>";
+    return;
+  }
+  caixa.innerHTML = lista.map(function(e){
+    var n = nota(e);
+    return '<article class="empresa" data-endereco="'+esc(e.endereco)+', '+esc(e.cidade)+', '+esc(e.estado)+'">'
+      + "<h3>"+esc(e.nome)+'<span class="selo prova">prova</span>'
+      + (e.naoAbordar ? '<span class="selo naoabordar">não abordar</span>' : "") + "</h3>"
+      + '<div class="endereco">'+esc(e.categoria)+" | "+esc(e.endereco)+", "+esc(e.cidade)+", "+esc(e.estado)+" | nicho: "+esc(e.nicho)+"</div>"
+      + '<div class="blocos">'
+      + '<div class="bloco"><span class="rotulo">Site</span>'+blocoSite(e)+"</div>"
+      + '<div class="bloco"><span class="rotulo">Telefone</span>'+esc(e.telefone)+"</div>"
+      + '<div class="bloco"><span class="rotulo">WhatsApp</span>'+blocoWhats(e)+"</div>"
+      + '<div class="bloco"><span class="rotulo">Mídia social</span>'+blocoSocial(e)+"</div>"
+      + '<div class="bloco"><span class="rotulo">E-mail</span>'+(e.email ? esc(e.email) : "Não achado")+"</div>"
+      + '<div class="bloco"><span class="rotulo">Avaliação no Google</span>'+esc(e.avaliacao)+" com "+esc(e.qtd)+" avaliações</div>"
+      + '<div class="bloco"><span class="rotulo">Nota de oportunidade</span><span class="nota">'+n.valor+'</span><div class="motivos">'+esc(n.motivos.join("; "))+"</div></div>"
+      + '<div class="bloco"><span class="rotulo">Etapa no funil</span>'+esc(etapaDe(e))+"</div>"
+      + "</div></article>";
+  }).join("");
+  var cartoes = caixa.querySelectorAll(".empresa");
+  for(var i=0;i<cartoes.length;i++){
+    cartoes[i].addEventListener("click", function(){
+      var endereco = this.getAttribute("data-endereco");
+      document.getElementById("mapa").src = "https://www.google.com/maps?q="+encodeURIComponent(endereco)+"&output=embed";
+      document.getElementById("mapaTitulo").textContent = endereco;
+    });
+  }
+}
+
+function desenharFunil(){
+  var funil = document.getElementById("funil");
+  funil.innerHTML = ETAPAS.map(function(etapa){
+    var dentro = EMPRESAS.filter(function(e){ return etapaDe(e)===etapa; });
+    var cartoes = dentro.map(function(e){
+      var n = nota(e);
+      var opcoes = ETAPAS.map(function(op){
+        return '<option value="'+esc(op)+'"'+(op===etapa?" selected":"")+">"+esc(op)+"</option>";
+      }).join("");
+      return '<div class="mini"><b>'+esc(e.nome)+'</b><div class="meta">'
+        + esc(e.bairro)+", "+esc(e.cidade)+", "+esc(e.estado)+" | nota "+n.valor
+        + (e.naoAbordar ? " | não abordar" : "") + "</div>"
+        + '<select data-empresa="'+esc(e.id)+'" aria-label="Mudar etapa de '+esc(e.nome)+'">'+opcoes+"</select></div>";
+    }).join("");
+    return '<div class="coluna"><h3>'+esc(etapa)+" ("+dentro.length+")</h3>"+(cartoes || '<div class="meta" style="color:var(--suave);font-size:13px">Vazio</div>')+"</div>";
+  }).join("");
+  var selects = funil.querySelectorAll("select[data-empresa]");
+  for(var i=0;i<selects.length;i++){
+    selects[i].addEventListener("change", function(){
+      guardarEtapa(this.getAttribute("data-empresa"), this.value);
+      desenharFunil(); desenharEmpresas();
+    });
+  }
+}
+
+document.getElementById("formulario").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var estado = document.getElementById("estado").value.trim();
+  var cidade = document.getElementById("cidade").value.trim();
+  var bairros = document.getElementById("bairro").value.split(",").map(function(b){return b.trim();}).filter(Boolean);
+  var nicho = document.getElementById("nicho").value.trim();
+  var faltando = [];
+  if(!estado) faltando.push("estado");
+  if(!cidade) faltando.push("cidade");
+  if(!bairros.length) faltando.push("bairro");
+  if(!nicho) faltando.push("nicho");
+  var recado = document.getElementById("recado");
+  if(faltando.length){
+    recado.className = "erro";
+    recado.textContent = "O garimpo não começa: falta preencher " + faltando.join(", ") + ". Estado, cidade, bairro e nicho são obrigatórios juntos.";
+    document.getElementById("fila").innerHTML = "";
+    return;
+  }
+  foco = {estado:estado, cidade:cidade, bairro:bairros[0], nicho:nicho};
+  recado.className = "ok";
+  recado.textContent = "Garimpo montado: " + nicho + " em " + bairros[0] + ", " + cidade + ", " + estado + ".";
+  document.getElementById("fila").innerHTML = "Fila de bairros, um por vez: <b>" + esc(bairros.join(" depois ")) + "</b>. No aplicativo local, cada bairro é varrido na ordem e cada empresa nasce direto no funil.";
+  document.getElementById("mapa").src = "https://www.google.com/maps?q="+encodeURIComponent(bairros[0]+", "+cidade+", "+estado)+"&output=embed";
+  document.getElementById("mapaTitulo").textContent = bairros[0]+", "+cidade+", "+estado;
+  desenharEmpresas();
+});
+
+document.getElementById("baixar").addEventListener("click", function(){
+  var cabecalho = ["nome","telefone","whatsapp","site","tem_site","instagram","facebook","email","avaliacao","qtd_avaliacoes","nota_oportunidade","motivos","estado","cidade","bairro","nicho","etapa_funil","nao_abordar"];
+  var linhas = EMPRESAS.map(function(e){
+    var n = nota(e);
+    var valores = [e.nome,e.telefone,ehCelular(e.telefone)?"sim":"não",e.site,siteDeVerdade(e.site)?"sim":"não",e.instagram,e.facebook,e.email,e.avaliacao,e.qtd,n.valor,n.motivos.join("; "),e.estado,e.cidade,e.bairro,e.nicho,etapaDe(e),e.naoAbordar?"sim":"não"];
+    return valores.map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }).join(";");
+  });
+  var conteudo = "\ufeff" + cabecalho.join(";") + "\n" + linhas.join("\n");
+  var blob = new Blob([conteudo], {type:"text/csv;charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mapro-empresas.csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+});
+
+desenharEmpresas();
+desenharFunil();
+</script>
+</body>
+</html>
