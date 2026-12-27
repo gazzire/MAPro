@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 
+from mapro_crm import ETAPAS, etapa_valida, ids_selecionados, pode_abordar, sinais_da_frente
 from mapro_fontes import (URL_BAIRROS_OSM, URL_CEP_VIACEP, URL_CIDADES_IBGE,
                           consulta_bairros_osm, normalizar_bairros_osm,
                           normalizar_cep, normalizar_cidades_ibge, url_cep,
@@ -49,7 +50,6 @@ PORTA = 8765
 VERSAO = "1.3.0"
 REPOSITORIO = "https://github.com/gazzire/MAPro"
 
-ETAPAS = ["Novo", "Qualificado", "Abordado", "Respondeu", "Reunião", "Cliente", "Descartado"]
 
 ESTADOS_BRASIL = [('AC', 'Acre'), ('AL', 'Alagoas'), ('AP', 'Amapá'), ('AM', 'Amazonas'), ('BA', 'Bahia'), ('CE', 'Ceará'), ('DF', 'Distrito Federal'), ('ES', 'Espírito Santo'), ('GO', 'Goiás'), ('MA', 'Maranhão'), ('MT', 'Mato Grosso'), ('MS', 'Mato Grosso do Sul'), ('MG', 'Minas Gerais'), ('PA', 'Pará'), ('PB', 'Paraíba'), ('PR', 'Paraná'), ('PE', 'Pernambuco'), ('PI', 'Piauí'), ('RJ', 'Rio de Janeiro'), ('RN', 'Rio Grande do Norte'), ('RS', 'Rio Grande do Sul'), ('RO', 'Rondônia'), ('RR', 'Roraima'), ('SC', 'Santa Catarina'), ('SP', 'São Paulo'), ('SE', 'Sergipe'), ('TO', 'Tocantins')]
 
@@ -685,11 +685,7 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
 def enviar_selecionadas_crm(con, ids):
     """So o selecionado nasce no funil. Ja no CRM nao duplica."""
     enviadas = ja_estavam = 0
-    for empresa_id in ids or []:
-        try:
-            empresa_id = int(empresa_id)
-        except (TypeError, ValueError):
-            continue
+    for empresa_id in ids_selecionados(ids):
         linha = con.execute("SELECT no_crm FROM empresas WHERE id = ?",
                             (empresa_id,)).fetchone()
         if linha is None:
@@ -705,7 +701,7 @@ def enviar_selecionadas_crm(con, ids):
 
 
 def mudar_etapa(con, empresa_id, nova_etapa):
-    if nova_etapa not in ETAPAS:
+    if not etapa_valida(nova_etapa):
         raise ValueError("Etapa desconhecida: " + str(nova_etapa))
     linha = con.execute("SELECT etapa, nome FROM empresas WHERE id = ?", (empresa_id,)).fetchone()
     if not linha:
