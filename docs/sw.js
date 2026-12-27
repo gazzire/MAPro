@@ -1,4 +1,4 @@
-var CACHE = "mapro-v4";
+var CACHE = "mapro-v5";
 var ARQUIVOS = ["./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", function(ev){
   ev.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ARQUIVOS); })

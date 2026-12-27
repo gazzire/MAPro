@@ -236,6 +236,7 @@
       <div class="sugestoes-nicho" aria-label="Sugestões de nicho"><button type="button" data-nicho-sugestao="gráfica">gráfica</button><button type="button" data-nicho-sugestao="dentista">dentista</button><button type="button" data-nicho-sugestao="posto de gasolina">posto de gasolina</button><button type="button" data-nicho-sugestao="escola">escola</button><button type="button" data-nicho-sugestao="hospital">hospital</button><button type="button" data-nicho-sugestao="restaurante">restaurante</button><button type="button" data-nicho-sugestao="oficina">oficina</button><button type="button" data-nicho-sugestao="salão">salão</button></div>
     </form>
     <div class="fila" id="fila"></div>
+    <div id="estadoColeta" aria-live="polite"></div>
   </section>
 
   <section class="visual" data-aba="mapa" hidden>
@@ -405,6 +406,26 @@ try {
   if(focoGuardado && focoGuardado.estado) foco = focoGuardado;
 } catch(err){}
 function salvarFoco(){ try{ localStorage.setItem("mapro-garimpo", JSON.stringify(foco)); }catch(err){} }
+var coletasReais = {};
+try{ coletasReais = JSON.parse(localStorage.getItem("mapro-coletas-reais") || "{}") || {}; }catch(err){ coletasReais = {}; }
+var estadoConsulta = {tipo:"", mensagem:""};
+function chaveConsulta(estado,cidade,bairro,nicho){
+  return [estado,cidade,bairro,nicho].map(normalizar).join("|");
+}
+function salvarColetasReais(){ try{ localStorage.setItem("mapro-coletas-reais", JSON.stringify(coletasReais)); }catch(err){} }
+function desenharEstadoColeta(){
+  var caixa=document.getElementById("estadoColeta"); if(!caixa) return;
+  if(estadoConsulta.tipo==="consultando")
+    caixa.innerHTML='<div class="vazio"><strong>Consultando no Google...</strong></div>';
+  else if(estadoConsulta.tipo==="sem-local")
+    caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
+      +'<a class="botao forte" style="text-decoration:none" href="https://github.com/gazzire/MAPro/archive/refs/heads/main.zip">Baixar e ligar o MAPro</a>'
+      +'<br>Baixe, abra a pasta e clique em ligar. Depois volte e aperte Fazer a consulta.</div>';
+  else if(estadoConsulta.tipo==="erro")
+    caixa.innerHTML='<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
+      +esc(estadoConsulta.mensagem)+'</div>';
+  else caixa.innerHTML="";
+}
 function buscarComTentativa(url, opcoes, tentativas){
   opcoes = opcoes || {}; tentativas = tentativas || 3;
   function tentar(restam){
@@ -938,9 +959,13 @@ function desenharEmpresas(){
     caixa.innerHTML = !foco.nicho
       ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
       : !doFocoLista.length
-        ? '<div class="vazio"><strong>Não tem empresa neste nicho neste bairro.</strong><br>'
-          + esc(foco.nicho) + ' | ' + esc(foco.bairro)
-          + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>" 
+        ? (coletasReais[chaveConsulta(foco.estado,foco.cidade,foco.bairro,foco.nicho)]
+          ? '<div class="vazio"><strong>Não tem empresa neste nicho neste bairro.</strong><br>'
+            + esc(foco.nicho) + ' | ' + esc(foco.bairro)
+            + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>"
+          : '<div class="vazio"><strong>Consulta ainda não rodou.</strong><br>'
+            + esc(foco.nicho) + ' | ' + esc(foco.bairro)
+            + "<br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>")
         : "<div class='vazio'><strong>Nenhuma empresa com esses filtros.</strong><br><button class='botao forte' type='button' data-nova-consulta>Nova consulta</button></div>";
     return;
   }
@@ -1329,14 +1354,77 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
   }
   foco = {estado:estado, cidade:cidade, bairro:bairros[0], nicho:nicho};
   salvarFoco(); salvarRascunho(); atualizarBotaoGarimpo();
-  if(typeof mostrarAba === "function") mostrarAba("mapa");
   recado.className = "ok";
   recado.textContent = "";
   document.getElementById("fila").innerHTML = "";
   definirMapa( "https://www.google.com/maps?q="+encodeURIComponent(bairros[0]+", "+cidade+", "+estado)+"&output=embed");
   document.getElementById("mapaTitulo").textContent = bairros[0]+", "+cidade+", "+estado;
-  desenharEmpresas();
+  estadoConsulta = {tipo:"consultando", mensagem:""};
+  desenharEstadoColeta();
+  consultarNoLocal(estado, cidade, bairros, nicho);
 });
+
+function buscarLocal(caminho, opcoes, limiteMs){
+  var controle = ("AbortController" in window) ? new AbortController() : null;
+  var copia = {}; for(var k in (opcoes||{})) copia[k]=opcoes[k];
+  if(controle) copia.signal = controle.signal;
+  var relogio = controle ? setTimeout(function(){ controle.abort(); }, limiteMs) : null;
+  return fetch("http://127.0.0.1:8765"+caminho, copia).then(function(resp){
+    if(relogio) clearTimeout(relogio);
+    return resp;
+  }).catch(function(erro){ if(relogio) clearTimeout(relogio); throw erro; });
+}
+function juntarEmpresasDoLocal(novas){
+  (novas||[]).forEach(function(nova){
+    var achada = EMPRESAS.filter(function(e){
+      return e.id===nova.id
+        || (nova.codigoLugar && e.codigoLugar===nova.codigoLugar)
+        || (normalizar(e.nome)===normalizar(nova.nome)
+            && soDigitos(e.telefone) && soDigitos(e.telefone)===soDigitos(nova.telefone));
+    })[0];
+    if(achada){
+      var historico = achada.historico || [], noCrmAntes = achada.noCrm;
+      for(var k in nova) achada[k]=nova[k];
+      achada.historico = historico;
+      if(noCrmAntes === true) achada.noCrm = true;
+    } else EMPRESAS.push(nova);
+  });
+  salvarEmpresas();
+}
+function consultarNoLocal(estado, cidade, bairros, nicho){
+  var localLigado = false;
+  buscarLocal("/api/saude", {}, 2500).then(function(resp){
+    if(!resp.ok) throw new Error("sem-local");
+    return resp.json();
+  }).then(function(saude){
+    if(!saude || !saude.maproLocal) throw new Error("sem-local");
+    localLigado = true;
+    return buscarLocal("/api/consultar", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({estado:estado,cidade:cidade,
+        bairro:bairros.join(", "),nicho:nicho})}, 900000);
+  }).then(function(resp){
+    return resp.json().then(function(dados){
+      if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
+      return dados;
+    });
+  }).then(function(dados){
+    bairros.forEach(function(bairro){
+      coletasReais[chaveConsulta(estado,cidade,bairro,nicho)] = true;
+    });
+    salvarColetasReais();
+    juntarEmpresasDoLocal(dados.empresas);
+    estadoConsulta = {tipo:"pronto", mensagem:""};
+    desenharEstadoColeta();
+    desenharTudo();
+    if(typeof mostrarAba === "function") mostrarAba("mapa");
+  }).catch(function(erro){
+    estadoConsulta = localLigado
+      ? {tipo:"erro", mensagem:String(erro && erro.message || erro)}
+      : {tipo:"sem-local", mensagem:""};
+    desenharEstadoColeta();
+  });
+}
 
 document.getElementById("baixar").addEventListener("click", function(){
   var cabecalho = ["nome","telefone","whatsapp","site","tem_site","instagram","facebook","email","avaliacao","qtd_avaliacoes","nota_oportunidade","motivos","estado","cidade","bairro","nicho","etapa_funil","nao_abordar","cnpj","situacao_receita","mei_ou_empresa"];
@@ -1800,7 +1888,7 @@ document.getElementById("abas").addEventListener("keydown", function(ev){
 var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
-var VERSAO_PAGINA = "2026-12-27-guarda-v4";
+var VERSAO_PAGINA = "2026-12-27-pagina-coletor-v5";
 function conferirVersaoNova(){
   fetch("versao.json?t=" + Date.now(), {cache: "no-store"})
     .then(function(r){ return r.ok ? r.json() : null; })
