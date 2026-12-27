@@ -172,6 +172,7 @@
   </nav>
   <section class="cartao" data-aba="garimpo">
     <h2>Monte o garimpo do bairro</h2>
+    <p class="sub" id="primeiroUso"><strong>Primeiro uso em um minuto.</strong> Passo 1 de 4: preencha o estado. Depois cidade, bairro e nicho, um de cada vez, e aperte Montar garimpo.</p>
     <p class="sub">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
     <p class="sub"><strong>Seus dados ficam só com você</strong>, neste navegador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p>
     <form class="garimpo" id="formulario" novalidate>
@@ -422,15 +423,21 @@ function blocoFontes(e){
   return '<div class="fontes"><div class="fonte"><h4>Google, a vitrine do cliente</h4>'+google+'</div>'
     + '<div class="fonte"><h4>Receita Federal, o oficial</h4>'+receita+'</div></div>'
     + sinaisHtml + erro
+    + (e.casamento ? '<div class="divergencias"><strong>Casamento sugerido com a base oficial:</strong> '
+      + esc(e.casamento.nome) + ', confiança ' + esc(e.casamento.rotulo)
+      + ' (' + e.casamento.pontos + '): ' + esc(e.casamento.motivos.join(", "))
+      + '. Confiança baixa ou média só casa com a sua confirmação. '
+      + '<button class="botao" type="button" data-casar-confirmar="'+esc(e.id)+'">Confirmar casamento e consultar a Receita</button></div>' : "")
+    + '<div class="mini-form"><button class="botao" type="button" data-casar="'+esc(e.id)+'">Casar com a base oficial e a Receita</button></div>'
     + '<div class="mini-form"><input data-cnpj="'+esc(e.id)+'" inputmode="numeric" '
     + 'placeholder="CNPJ 00.000.000/0000-00" value="'+esc(e.cnpj||"")+'" aria-label="CNPJ da empresa">'
     + '<button class="botao" type="button" data-consultar="'+esc(e.id)+'">Consultar na Receita</button></div>';
 }
-function consultarCnpj(id){
+function consultarCnpj(id, cnpjDireto){
   var e = EMPRESAS.filter(function(x){ return x.id===id; })[0];
   var campo = document.querySelector('[data-cnpj="'+id+'"]');
-  if(!e || !campo) return;
-  var valor = campo.value;
+  if(!e || (!campo && !cnpjDireto)) return;
+  var valor = cnpjDireto || campo.value;
   e.abrirTudo = true;
   if(!cnpjValido(valor)){
     e.receitaErro = "CNPJ inválido: confira os números e os dígitos verificadores.";
@@ -660,6 +667,12 @@ function modeloDe(nicho){
   try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
   if(modelos[nicho]) return modelos[nicho];
   var n = (nicho||"").toLowerCase();
+  if(n.indexOf("bandeira branca")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("posto")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("escola particular")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("escola")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("filantr")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("hospital")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
   if(n.indexOf("barbearia")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias, sem compromisso. Posso te mandar aqui?";
   if(n.indexOf("clinica")>-1 || n.indexOf("clínica")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas, sem compromisso. Posso te mandar aqui?";
   return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta}, sem compromisso. Posso te mandar aqui?";
@@ -768,6 +781,14 @@ function desenharEmpresas(){
     botao.addEventListener("click", function(ev){
       ev.stopPropagation(); consultarCnpj(botao.getAttribute("data-consultar"));
     });
+  });
+  caixa.querySelectorAll("[data-casar]").forEach(function(botao){
+    botao.addEventListener("click", function(ev){
+      ev.stopPropagation(); casarComBaseOficial(botao.getAttribute("data-casar")); });
+  });
+  caixa.querySelectorAll("[data-casar-confirmar]").forEach(function(botao){
+    botao.addEventListener("click", function(ev){
+      ev.stopPropagation(); confirmarCasamento(botao.getAttribute("data-casar-confirmar")); });
   });
   caixa.querySelectorAll("[data-cnpj]").forEach(function(campo){
     campo.addEventListener("input", function(){ campo.value = mascaraCnpj(campo.value); });
@@ -1166,6 +1187,9 @@ function importarBaseOficial(setor, texto){
     var codigo=item.codigo||normalizar(item.nome)+"-"+normalizar(item.cidade);
     var existe=BASES[setor].some(function(x){ return x.codigo===codigo; });
     if(!existe){ item.codigo=codigo; BASES[setor].push(item); novas++; } });
+  try{ var meta=JSON.parse(localStorage.getItem("mapro-bases-meta")||"{}");
+    meta[setor]=new Date().toISOString().slice(0,10);
+    localStorage.setItem("mapro-bases-meta", JSON.stringify(meta)); }catch(err){}
   salvarBases(); desenharBases();
   return {novas:novas,fora:fora,total:BASES[setor].length};
 }
@@ -1178,7 +1202,7 @@ function entrarBaseNoCrm(setor, codigo){
     instagram:"",facebook:"",endereco:item.endereco||"",
     categoria:SETORES[setor].rotulo+" | "+item.grupo+" | "+item.detalhe,
     avaliacao:null,qtd:0,estado:item.estado,cidade:item.cidade,
-    bairro:item.bairro||"sem bairro na base",nicho:SETORES[setor].nicho,
+    bairro:item.bairro||"sem bairro na base",nicho:(setor==="postos"&&item.grupo==="Bandeira branca")?"posto bandeira branca":(setor==="escolas"&&item.grupo==="Particular")?"escola particular":(setor==="hospitais"&&item.grupo==="Filantrópico")?"hospital filantrópico":SETORES[setor].nicho,
     naoAbordar:false,horario:"",anuncia:false,
     etiquetas:"base oficial, "+setor+", "+item.grupo.toLowerCase()+", sem ficha no Google",
     responsavel:"",retorno:"",acao:"Revisar e abordar",etapa:"Novo",cnpj:item.cnpj||"",
@@ -1216,7 +1240,11 @@ function desenharBases(){
         '<button class="botao forte" type="button" data-base-entrar="'+setor+'" data-codigo="'+esc(x.codigo)+'">Entrar no CRM</button></article>';
     }).join("") || '<p class="sub">Nada guardado ainda nesta lista. Cole o arquivo fatiado abaixo.</p>';
     return '<section><h3>'+info.rotulo+' ('+BASES[setor].length+' guardados)</h3>'+
-      '<p class="sub">Separados: '+esc(contagens)+'. Fonte oficial: '+esc(info.fonte)+
+      '<p class="sub">Separados: '+esc(contagens)+
+      (dataDaBase(setor)?'. Data da base: '+esc(dataDaBase(setor))+
+        ((Date.now()-Date.parse(dataDaBase(setor)))>45*86400000?
+          '. <strong>Aviso: base velha, mais de 45 dias. Importe o arquivo novo.</strong>':''):'')+
+      '. Fonte oficial: '+esc(info.fonte)+
       '. <a href="'+info.pagina+'" target="_blank" rel="noopener">Abrir a fonte</a></p>'+
       '<details><summary>Importar arquivo fatiado desta lista</summary>'+
       '<textarea id="baseTexto-'+setor+'" rows="5" style="width:100%" placeholder="Cole aqui o conteúdo do arquivo fatiado, baixado no aplicativo local ou na fonte oficial"></textarea>'+
@@ -1233,6 +1261,65 @@ function desenharBases(){
       var entrou=entrarBaseNoCrm(botao.getAttribute("data-base-entrar"), botao.getAttribute("data-codigo"));
       botao.textContent=entrou?"Entrou no CRM":"Já está no CRM"; }); });
 }
+
+function tokensCasamento(t){ var parar={de:1,da:1,do:1,das:1,dos:1,e:1,ltda:1,me:1,sa:1};
+  return normalizar(t).split(/[^a-z0-9]+/).filter(function(x){ return x && !parar[x]; }); }
+function pontuarCasamento(e, item){
+  var pontos=0, motivos=[];
+  var a=tokensCasamento(e.nome), b=tokensCasamento(item.nome);
+  var comum=a.filter(function(x){ return b.indexOf(x)>-1; }).length;
+  var proporcao=(a.length&&b.length)?comum/Math.max(a.length,b.length):0;
+  if(proporcao>=0.8){ pontos+=40; motivos.push("nome quase igual"); }
+  else if(proporcao>=0.5){ pontos+=25; motivos.push("nome parecido"); }
+  else if(comum){ pontos+=10; motivos.push("parte do nome igual"); }
+  if(soDigitos(e.telefone) && soDigitos(item.telefone) &&
+     soDigitos(e.telefone).slice(-10)===soDigitos(item.telefone).slice(-10)){
+    pontos+=30; motivos.push("telefone igual"); }
+  var ea=tokensCasamento(e.endereco), eb=tokensCasamento(item.endereco);
+  var comumEnd=ea.filter(function(x){ return eb.indexOf(x)>-1; }).length;
+  if(comumEnd>=3){ pontos+=20; motivos.push("endereço igual"); }
+  else if(comumEnd>=2){ pontos+=10; motivos.push("endereço parecido"); }
+  if(e.bairro && item.bairro && normalizar(e.bairro)===normalizar(item.bairro)){
+    pontos+=5; motivos.push("mesmo bairro"); }
+  if(e.cidade && item.cidade && normalizar(e.cidade)===normalizar(item.cidade)){
+    pontos+=5; motivos.push("mesma cidade"); }
+  pontos=Math.min(pontos,100);
+  return {pontos:pontos,rotulo:pontos>=80?"alta":(pontos>=50?"média":"baixa"),motivos:motivos};
+}
+function casarComBaseOficial(id){
+  var e=null; EMPRESAS.forEach(function(x){ if(x.id===id) e=x; });
+  if(!e) return null;
+  var melhor=null;
+  Object.keys(BASES).forEach(function(setor){ BASES[setor].forEach(function(item){
+    if(!item.cnpj) return;
+    var r=pontuarCasamento(e,item);
+    if(!melhor || r.pontos>melhor.pontos) melhor={pontos:r.pontos,rotulo:r.rotulo,
+      motivos:r.motivos,setor:setor,nome:item.nome,cnpj:item.cnpj}; }); });
+  if(!melhor || melhor.pontos<50){ e.casamento=null; salvarEmpresas(); desenharEmpresas();
+    return {casou:false,confianca:melhor?melhor.pontos:0}; }
+  e.casamento=melhor; salvarEmpresas(); desenharEmpresas();
+  if(melhor.rotulo==="alta"){ consultarCnpj(id, melhor.cnpj); return {casou:true,confianca:melhor.pontos}; }
+  return {casou:false,aguardandoConfirmacao:true,confianca:melhor.pontos};
+}
+function confirmarCasamento(id){
+  var e=null; EMPRESAS.forEach(function(x){ if(x.id===id) e=x; });
+  if(e && e.casamento) consultarCnpj(id, e.casamento.cnpj);
+}
+function dataDaBase(setor){
+  try{ var meta=JSON.parse(localStorage.getItem("mapro-bases-meta")||"{}");
+    return meta[setor]||""; }catch(err){ return ""; }
+}
+["estado","cidade","bairro","nicho"].forEach(function(id){
+  var campo=document.getElementById(id);
+  if(campo) campo.addEventListener("input", function(){
+    var ordem=[["estado","estado"],["cidade","cidade"],["bairro","bairro"],["nicho","nicho"]];
+    var feitos=ordem.filter(function(par){ return document.getElementById(par[0]).value.trim(); }).length;
+    var guia=document.getElementById("primeiroUso");
+    if(guia) guia.innerHTML = feitos>=4
+      ? "<strong>Pronto.</strong> Aperte Montar garimpo e veja o primeiro resultado."
+      : "<strong>Primeiro uso em um minuto.</strong> Passo "+(feitos+1)+" de 4: preencha "+
+        ordem[feitos][1]+". Estado, cidade, bairro e nicho, um de cada vez.";
+  }); });
 ["baseEstado","baseCidade","baseBairro","baseBusca"].forEach(function(id){
   var campo=document.getElementById(id);
   if(campo){ campo.addEventListener("input", desenharBases); } });

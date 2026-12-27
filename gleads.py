@@ -105,7 +105,8 @@ def conectar(caminho=None):
                          ("anuncia", "INTEGER"), ("anuncio_texto", "TEXT"),
                          ("cnpj", "TEXT"), ("receita_situacao", "TEXT"),
                          ("receita_dados", "TEXT"), ("receita_consultado_em", "TEXT"),
-                         ("receita_mei", "INTEGER")):
+                         ("receita_mei", "INTEGER"), ("casamento_sugerido", "TEXT"),
+                         ("casamento_confianca", "INTEGER")):
         if coluna not in colunas:
             con.execute("ALTER TABLE empresas ADD COLUMN " + coluna + " " + tipo)
     con.execute("""
@@ -259,7 +260,7 @@ def consultar_cnpj(cnpj, baixar=None):
         raise ValueError("Não deu para consultar a Receita agora (rede ou fonte fora do ar). "
                          "Nada foi inventado, tente de novo daqui a pouco.") from erro
     try:
-        dados = json.loads(bruto) if isinstance(bruto, str) else bruto
+        dados = json.loads(bruto) if isinstance(bruto, (str, bytes)) else bruto
     except (ValueError, TypeError) as erro:
         raise ValueError("A fonte respondeu de um jeito que não deu para ler. "
                          "Nada foi guardado.") from erro
@@ -521,6 +522,12 @@ def calcular_nota(empresa):
 
 
 MODELOS_PADRAO = (
+    ("posto bandeira branca", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("posto", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?"),
+    ("escola particular", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("escola", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("hospital filantrópico", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("hospital", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
     ("clínica", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas e posso mostrar uma ideia pronta para vocês captarem mais pacientes pelo Google, sem compromisso. Posso te mandar aqui?"),
     ("barbearia", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias e posso mostrar uma ideia pronta para encher mais a agenda pelo Google, sem compromisso. Posso te mandar aqui?"),
     ("restaurante", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para restaurantes e posso mostrar uma ideia pronta para trazer mais clientes pelo Google, sem compromisso. Posso te mandar aqui?"),
@@ -1132,7 +1139,11 @@ def baixar_base_oficial(con, setor, estado, cidade, baixar=None, ano=None):
     if setor == "postos":
         url = ("https://revendedoresapi.anp.gov.br/v1/combustivel?uf=" + quote_plus(estado) +
                "&municipio=" + quote_plus(cidade.upper()))
-        dados = _baixar_url(url, baixar)
+        try:
+            dados = _baixar_url(url, baixar)
+        except Exception as erro:
+            raise ValueError("A fonte da ANP não respondeu agora: " + str(erro) +
+                             ". Tente de novo ou importe o arquivo baixado do portal.")
         if isinstance(dados, bytes):
             dados = dados.decode("utf-8")
         pacote = json.loads(dados)
@@ -1241,9 +1252,12 @@ def entrar_base_no_crm(con, item_id, oferta=""):
         "etiquetas": "base oficial, " + item["setor"] + ", " + item["grupo"].lower() +
                      ", sem ficha no Google",
     }
+    nicho_especifico = {"postos": "posto bandeira branca" if item["grupo"] == "Bandeira branca" else "posto de gasolina",
+                        "escolas": "escola particular" if item["grupo"] == "Particular" else "escola",
+                        "hospitais": "hospital filantrópico" if item["grupo"] == "Filantrópico" else "hospital"}[item["setor"]]
     empresa_id, criado = entrar_no_funil(
         con, empresa, item["estado"], item["cidade"], item["bairro"] or "sem bairro na base",
-        setor["nicho"], oferta or "presença no Google, site e marketing")
+        nicho_especifico, oferta or "presença no Google, site e marketing")
     con.execute("UPDATE empresas SET origem = ?, cnpj = COALESCE(NULLIF(cnpj, ''), ?) "
                 "WHERE id = ?",
                 ("Base oficial: " + item["fonte"] + " (" + (item["fonte_data"] or "") + ")",
@@ -1254,6 +1268,153 @@ def entrar_base_no_crm(con, item_id, oferta=""):
               ". Está na base oficial e não está no Google: nenhuma ficha ligada ainda.")
     con.commit()
     return empresa_id, criado
+
+
+# ---------------------------------------------------------------- casamento Google x Receita
+def _tokens(texto):
+    parar = {"de", "da", "do", "das", "dos", "e", "ltda", "me", "eireli", "sa", "s", "a"}
+    return {t for t in re.split(r"[^a-z0-9]+", sem_acento(texto)) if t and t not in parar}
+
+
+def pontuar_casamento(empresa, candidato):
+    """
+    Grau de confianca do casamento entre a ficha do Google e o registro
+    oficial, por nome, endereco, telefone, bairro e cidade. Sem inventar:
+    sinal que nao existe nao pontua.
+    """
+    pontos = 0
+    motivos = []
+    nome_a, nome_b = _tokens(empresa.get("nome")), _tokens(candidato.get("nome"))
+    if nome_a and nome_b:
+        comum = nome_a & nome_b
+        proporcao = len(comum) / max(len(nome_a), len(nome_b))
+        if proporcao >= 0.8:
+            pontos += 40
+            motivos.append("nome quase igual")
+        elif proporcao >= 0.5:
+            pontos += 25
+            motivos.append("nome parecido")
+        elif comum:
+            pontos += 10
+            motivos.append("parte do nome igual")
+    tel_a = so_digitos(empresa.get("telefone"))
+    tel_b = so_digitos(candidato.get("telefone"))
+    if tel_a and tel_b and tel_a[-10:] == tel_b[-10:]:
+        pontos += 30
+        motivos.append("telefone igual")
+    end_a, end_b = _tokens(empresa.get("endereco")), _tokens(candidato.get("endereco"))
+    if end_a and end_b:
+        comum = end_a & end_b
+        if len(comum) >= 3:
+            pontos += 20
+            motivos.append("endereço igual")
+        elif len(comum) >= 2:
+            pontos += 10
+            motivos.append("endereço parecido")
+    if empresa.get("bairro") and candidato.get("bairro") and \
+            sem_acento(empresa["bairro"]) == sem_acento(candidato["bairro"]):
+        pontos += 5
+        motivos.append("mesmo bairro")
+    if empresa.get("cidade") and candidato.get("cidade") and \
+            sem_acento(empresa["cidade"]) == sem_acento(candidato["cidade"]):
+        pontos += 5
+        motivos.append("mesma cidade")
+    pontos = min(pontos, 100)
+    rotulo = "alta" if pontos >= 80 else ("média" if pontos >= 50 else "baixa")
+    return pontos, rotulo, motivos
+
+
+def casar_com_base_oficial(con, empresa_id, baixar=None):
+    """
+    Casa sozinho a empresa do Google com a base oficial quando ha CNPJ.
+    Confianca alta: liga o CNPJ e consulta a Receita. Media ou baixa:
+    guarda a sugestao com o grau visivel e espera a confirmacao da pessoa.
+    Sem candidato com sinal suficiente, nao inventa casamento.
+    """
+    linha = con.execute("SELECT * FROM empresas WHERE id = ?", (empresa_id,)).fetchone()
+    if linha is None:
+        raise ValueError("Empresa não achada no funil.")
+    empresa = dict(linha)
+    candidatos = con.execute(
+        "SELECT * FROM bases_oficiais WHERE situacao = 'ativa' AND cnpj != ''").fetchall()
+    melhor = None
+    for candidato in candidatos:
+        pontos, rotulo, motivos = pontuar_casamento(empresa, dict(candidato))
+        if melhor is None or pontos > melhor[0]:
+            melhor = (pontos, rotulo, motivos, dict(candidato))
+    if melhor is None or melhor[0] < 50:
+        return {"casou": False, "confianca": melhor[0] if melhor else 0,
+                "rotulo": "baixa", "motivo": "nenhum registro oficial com sinal "
+                "suficiente, casamento não inventado"}
+    pontos, rotulo, motivos, candidato = melhor
+    sugestao = {"base_id": candidato["id"], "setor": candidato["setor"],
+                "nome": candidato["nome"], "cnpj": candidato["cnpj"],
+                "confianca": pontos, "rotulo": rotulo, "motivos": motivos}
+    con.execute("UPDATE empresas SET casamento_sugerido = ?, casamento_confianca = ? "
+                "WHERE id = ?", (json.dumps(sugestao, ensure_ascii=False), pontos, empresa_id))
+    registrar(con, empresa_id,
+              "Casamento com a base oficial: " + candidato["nome"] + ", confiança " +
+              rotulo + " (" + str(pontos) + "): " + ", ".join(motivos) + ".")
+    con.commit()
+    if rotulo == "alta":
+        guardar_cnpj(con, empresa_id, candidato["cnpj"], baixar=baixar)
+        return {"casou": True, "confianca": pontos, "rotulo": rotulo,
+                "cnpj": candidato["cnpj"], "nome": candidato["nome"], "motivos": motivos}
+    return {"casou": False, "aguardando_confirmacao": True, "confianca": pontos,
+            "rotulo": rotulo, "cnpj": candidato["cnpj"], "nome": candidato["nome"],
+            "motivos": motivos}
+
+
+def confirmar_casamento(con, empresa_id, baixar=None):
+    """A pessoa confirma a sugestao de confianca media ou baixa."""
+    linha = con.execute("SELECT casamento_sugerido FROM empresas WHERE id = ?",
+                        (empresa_id,)).fetchone()
+    if not linha or not linha["casamento_sugerido"]:
+        raise ValueError("Não há casamento sugerido para confirmar.")
+    sugestao = json.loads(linha["casamento_sugerido"])
+    resultado = guardar_cnpj(con, empresa_id, sugestao["cnpj"], baixar=baixar)
+    registrar(con, empresa_id, "Casamento confirmado pela pessoa, confiança " +
+              sugestao["rotulo"] + " (" + str(sugestao["confianca"]) + ").")
+    con.commit()
+    return resultado
+
+
+def idade_da_base(con, setor):
+    """Data mais recente da base guardada e se ela ja esta velha."""
+    linha = con.execute(
+        "SELECT MAX(importado_em) recente, MAX(fonte_data) fonte_data, COUNT(*) c "
+        "FROM bases_oficiais WHERE setor = ?", (setor,)).fetchone()
+    if not linha or not linha["c"]:
+        return {"total": 0, "data": "", "velha": False, "dias": None}
+    data_texto = (linha["recente"] or "")[:10]
+    dias = None
+    try:
+        dias = (date.today() - date.fromisoformat(data_texto)).days
+    except ValueError:
+        pass
+    return {"total": linha["c"], "data": linha["fonte_data"] or data_texto,
+            "importado_em": data_texto, "dias": dias,
+            "velha": dias is not None and dias > 45}
+
+
+def atualizar_bases_oficiais(con, baixar=None):
+    """Um toque: baixa de novo cada recorte guardado, nas tres listas separadas."""
+    recortes = con.execute(
+        "SELECT DISTINCT setor, estado, cidade FROM bases_oficiais "
+        "WHERE estado != '' AND cidade != ''").fetchall()
+    if not recortes:
+        return {"recortes": 0, "avisos": ["Nenhuma base guardada ainda para atualizar. "
+                                          "Baixe o primeiro recorte da sua cidade."]}
+    resumo = {"recortes": len(recortes), "guardadas": 0, "avisos": []}
+    for recorte in recortes:
+        try:
+            resultado = baixar_base_oficial(con, recorte["setor"], recorte["estado"],
+                                            recorte["cidade"], baixar=baixar)
+            resumo["guardadas"] += resultado["guardadas"]
+        except ValueError as erro:
+            resumo["avisos"].append(SETORES_OFICIAIS[recorte["setor"]]["rotulo"] +
+                                    ": " + str(erro))
+    return resumo
 
 
 def copia_seguranca(con):
@@ -2027,7 +2188,25 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                       esc(e["mensagem"] or "") + "</span></div>")
         blocos.append('<div class="bloco"><span class="rotulo">Histórico</span>'
                       '<span class="valor">' + hist_html + "</span></div>")
+        casamento_html = ""
+        if empresa.get("casamento_sugerido"):
+            try:
+                sug = json.loads(empresa["casamento_sugerido"])
+                casamento_html = ('<div class="divergencias"><strong>Casamento sugerido com a '
+                    'base oficial:</strong> ' + esc(sug["nome"]) + ", confiança " +
+                    esc(sug["rotulo"]) + " (" + str(sug["confianca"]) + "): " +
+                    esc(", ".join(sug["motivos"])) +
+                    '. Confiança baixa ou média só casa com a sua confirmação.'
+                    '<form method="post" action="/casamento-confirmar">'
+                    '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+                    '<button type="submit">Confirmar casamento e consultar a Receita</button>'
+                    "</form></div>")
+            except (ValueError, TypeError, KeyError):
+                casamento_html = ""
         formularios = (
+            '<form method="post" action="/casar" class="mini-form">'
+            '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
+            '<button type="submit">Casar com a base oficial e a Receita</button></form>'
             '<form method="post" action="/cnpj" class="mini-form">'
             '<input type="hidden" name="id" value="' + str(e["id"]) + '">'
             '<input name="cnpj" inputmode="numeric" placeholder="CNPJ 00.000.000/0000-00" '
@@ -2052,7 +2231,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                 '<div class="linha-local">' + " · ".join(partes_local) + "</div>" +
                 '<div class="pilulas">' + "".join(pilulas) + "</div>" +
                 nota_discreta +
-                '<details class="vertudo"><summary>Ver tudo</summary>' + fontes_html +
+                '<details class="vertudo"><summary>Ver tudo</summary>' + fontes_html + casamento_html +
                 "".join(blocos) + formularios + "</details></article>")
 
     # Bairro em foco na tela visual: o do filtro, senão o da primeira empresa.
@@ -2086,6 +2265,15 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         for etapa in ETAPAS)
 
     aviso_html = '<p class="aviso">' + aviso + "</p>" if aviso else ""
+    total_empresas = con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"]
+    if total_empresas == 0:
+        aviso_html += ('<section class="painel"><h2>Primeiro uso em um minuto</h2>'
+                       "<p>Sem manual, em quatro passos curtos: <strong>1.</strong> estado, "
+                       "<strong>2.</strong> cidade, <strong>3.</strong> bairro, o recorte do "
+                       "garimpo, <strong>4.</strong> nicho, o que procurar. Preencha os quatro "
+                       "campos abaixo e aperte Garimpar: cada empresa encontrada já nasce no "
+                       "CRM, aqui mesmo. Ou abra a aba de bases oficiais e baixe postos, "
+                       "escolas ou hospitais da sua cidade.</p></section>")
     from urllib.parse import urlencode
     filtro_qs = urlencode({k: v for k, v in
                            (("estado", estado), ("cidade", cidade), ("bairro", bairro), ("nicho", nicho)) if v})
@@ -2174,10 +2362,18 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
             '<button type="submit">Entrar no CRM</button></form></article>'
             for i in itens_base) or ('<p class="limite-mapa">Nada guardado ainda nesta lista. '
                                      'Baixe o recorte da sua cidade ou importe o arquivo fatiado.</p>')
+        idade = idade_da_base(con, chave_setor)
+        aviso_idade = ""
+        if idade["total"]:
+            aviso_idade = (" Data da base: " + esc(idade["data"]) + ", baixada em " +
+                           esc(idade["importado_em"]) + "." +
+                           (" <strong>Aviso: base velha, mais de 45 dias. "
+                            "Atualize com um toque.</strong>" if idade["velha"] else ""))
         blocos_bases.append(
             '<section class="painel"><h3>' + setor["rotulo"] + " (" +
             str(resumo_bases[chave_setor]["total"]) + " guardados)</h3>"
-            "<p>Separados: " + esc(contagens) + ". Fonte oficial: " + esc(setor["fonte"]) +
+            "<p>Separados: " + esc(contagens) + "." + aviso_idade +
+            " Fonte oficial: " + esc(setor["fonte"]) +
             '. <a href="' + setor["pagina"] + '" target="_blank" rel="noopener">Abrir a fonte</a> | '
             '<a href="/base.csv?setor=' + chave_setor + '">Baixar arquivo fatiado para a página do GitHub</a></p>'
             '<form class="garimpo" method="post" action="/base-baixar">'
@@ -2200,7 +2396,10 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                   "do GitHub: aqui o aplicativo baixa a fonte oficial gratuita, fatia por "
                   "estado e cidade e guarda local, só com você. Item que entra no CRM nasce "
                   "no funil com fonte rotulada, Google de um lado e Receita do outro quando "
-                  "consultar o CNPJ. Só entra ativa.</p></section>" + "".join(blocos_bases))
+                  "consultar o CNPJ. Só entra ativa.</p>"
+                  '<form method="post" action="/base-atualizar">'
+                  '<button type="submit">Atualizar bases oficiais com um toque</button></form>'
+                  "</section>" + "".join(blocos_bases))
     ferramentas_html = """<section class="painel"><h2>Ferramentas do usuário</h2>
 <p><a class="botao-link" href="/copia.json">Baixar cópia de segurança</a>
 <a class="botao-link" href="/atualizacao">Conferir atualização</a>
@@ -2668,6 +2867,33 @@ class Manipulador(BaseHTTPRequestHandler):
                 _, criado = entrar_base_no_crm(con, int(campo("id")))
                 aviso = ("Item da base oficial entrou no CRM." if criado else
                          "Já estava no CRM, não duplicou.")
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/base-atualizar":
+            resumo = atualizar_bases_oficiais(con)
+            aviso = ("Bases oficiais atualizadas: " + str(resumo["recortes"]) +
+                     " recorte(s), " + str(resumo["guardadas"]) + " itens guardados. " +
+                     " ".join(resumo["avisos"]))
+        elif self.path == "/casar":
+            try:
+                resultado = casar_com_base_oficial(con, int(campo("id")))
+                if resultado["casou"]:
+                    aviso = ("Casou sozinho com confiança " + resultado["rotulo"] +
+                             " (" + str(resultado["confianca"]) + "): " + resultado["nome"] +
+                             ", CNPJ consultado na Receita.")
+                elif resultado.get("aguardando_confirmacao"):
+                    aviso = ("Casamento sugerido com confiança " + resultado["rotulo"] +
+                             " (" + str(resultado["confianca"]) + "): " + resultado["nome"] +
+                             ". Confirme no cartão, no Ver tudo.")
+                else:
+                    aviso = "Sem casamento com sinal suficiente. Nada foi inventado."
+            except ValueError as erro:
+                aviso = str(erro)
+        elif self.path == "/casamento-confirmar":
+            try:
+                resultado = confirmar_casamento(con, int(campo("id")))
+                aviso = ("Casamento confirmado: " + resultado["razao_social"] +
+                         ", situação " + (resultado["situacao"] or "") + " na Receita.")
             except ValueError as erro:
                 aviso = str(erro)
         elif self.path == "/prova":

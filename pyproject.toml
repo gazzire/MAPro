@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mapro"
+version = "1.2.0"
+description = "MAPro: garimpo por estado, cidade, bairro e nicho com CRM próprio, Google e Receita lado a lado e bases oficiais separadas de postos, escolas e hospitais"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "André Luiz Gazire Maia" }]
+keywords = ["crm", "prospecção", "google-maps", "receita-federal", "anp", "inep", "cnes"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Natural Language :: Portuguese (Brazilian)",
+]
+
+[project.optional-dependencies]
+coletor = ["playwright"]
+
+[project.scripts]
+mapro = "gleads:main"
+
+[project.urls]
+Homepage = "https://gazzire.github.io/MAPro/"
+Repository = "https://github.com/gazzire/MAPro"
+
+[tool.setuptools]
+py-modules = ["gleads"]

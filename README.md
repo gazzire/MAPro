@@ -318,3 +318,16 @@ A base nacional é grande demais para a página do GitHub. O desenho é simples:
 Item de base oficial entra no CRM próprio com um toque, nasce no funil com fonte rotulada, Google de um lado e Receita do outro quando consultar o CNPJ, sinais de Instagram, WhatsApp, site e pontuação na frente, e marca de **está na base oficial e não está no Google** quando não há ficha ligada. MEI continua separado de empresa e só entra ativa.
 
 Fontes: [ANP, revendedores de combustíveis](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos), [Inep, Catálogo de Escolas](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas) e [CNES, dados abertos do SUS](https://dadosabertos.saude.gov.br/dataset?tags=CNES). Se uma fonte não responder, o MAPro declara o limite e o caminho de importação do arquivo continua funcionando.
+
+## Ideia e caminho
+
+A ideia do MAPro, registrada para quem chegar: garimpo por estado, cidade, bairro e nicho, com CRM dentro da própria ferramenta, Google e Receita lado a lado no cartão, só empresa ativa, MEI separado de empresa, sinais de Instagram, WhatsApp, site e pontuação na frente, planilha só pelo botão e cada usuário com os seus dados, ninguém vê nada de ninguém. Por cima disso, as bases oficiais separadas: postos pela ANP com bandeira branca como categoria própria, escolas pelo Inep públicas e particulares, hospitais pelo CNES públicos, filantrópicos e particulares.
+
+O caminho, de 1 a 6, com o estado de cada item:
+
+1. Primeiro garimpo real contra o Google: caminho pronto, robô local deslogado, um bairro por vez e parada no CAPTCHA. Falta a escolha de estado, cidade, bairro e nicho e a máquina de quem vai coletar.
+2. Casar Google com Receita sozinho, por nome, endereço e telefone, com grau de confiança visível e confirmação da pessoa quando a confiança for baixa ou média: feito, sem inventar casamento.
+3. Atualização das bases oficiais com um toque no aplicativo local, data da base na tela e aviso quando estiver velha: feito.
+4. Mensagem pronta por setor, posto bandeira branca, escola particular, hospital filantrópico e nicho geral, sempre rascunho para revisão manual: feito.
+5. Primeiro uso em um minuto, abertura zerada guiando estado, cidade, bairro e nicho em passos curtos até o primeiro resultado: feito.
+6. Caso real de uso, com resultado medido: depende do item 1 e do caso de quem usar. Nenhum caso nem resultado inventado aqui.

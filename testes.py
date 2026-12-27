@@ -765,6 +765,65 @@ def main():
                  "não respondeu" in str(erro) and "importe" in str(erro), erro)
 
 
+    # Item 2: casamento Google com Receita, confianca visivel
+    pontos_alta, rotulo_alta, _ = gleads.pontuar_casamento(
+        {"nome": "Posto Branco", "telefone": "(31) 3333-0001",
+         "endereco": "Rua A, 10", "bairro": "Savassi", "cidade": "Belo Horizonte"},
+        {"nome": "POSTO BRANCO LTDA", "telefone": "3133330001",
+         "endereco": "Rua A, 10", "bairro": "Savassi", "cidade": "Belo Horizonte"})
+    conferir("casamento com nome telefone e endereco iguais tem confianca alta",
+             rotulo_alta == "alta" and pontos_alta >= 80, pontos_alta)
+    pontos_baixa, rotulo_baixa, _ = gleads.pontuar_casamento(
+        {"nome": "Loja Qualquer", "telefone": "", "endereco": "", "bairro": "", "cidade": ""},
+        {"nome": "Outra Empresa", "telefone": "", "endereco": "", "bairro": "", "cidade": ""})
+    conferir("sem sinal suficiente nao inventa casamento",
+             rotulo_baixa == "baixa" and pontos_baixa < 50, pontos_baixa)
+    id_google, _ = gleads.entrar_no_funil(
+        con, {"nome": "Posto Branco", "telefone": "(31) 3333-0001",
+              "endereco": "Rua A, 10", "site": "", "categoria": "Posto"},
+        "MG", "Belo Horizonte", "Savassi", "posto de gasolina", "site")
+    con.execute("UPDATE bases_oficiais SET telefone = '3133330001' WHERE setor = 'postos'")
+    con.commit()
+    receita_falsa = json.dumps({
+        "cnpj": "11222333000181", "razao_social": "POSTO BRANCO LTDA",
+        "descricao_situacao_cadastral": "ATIVA", "opcao_pelo_mei": False}).encode()
+    casamento = gleads.casar_com_base_oficial(
+        con, id_google, baixar=lambda url: receita_falsa)
+    conferir("confianca alta casa sozinho e consulta a Receita",
+             casamento["casou"] and casamento["cnpj"] == "11222333000181", casamento)
+    # Item 3: atualizacao com um toque e data da base
+    idade = gleads.idade_da_base(con, "postos")
+    conferir("data da base guardada e mostrada", idade["total"] >= 1 and bool(idade["data"]), idade)
+    atualizacao = gleads.atualizar_bases_oficiais(
+        con, baixar=lambda url: (_ for _ in ()).throw(OSError("sem rede")))
+    conferir("atualizar com um toque declara aviso quando a fonte nao responde",
+             atualizacao["recortes"] >= 1 and len(atualizacao["avisos"]) >= 1, atualizacao)
+    conferir("botao de atualizar e aviso de base velha na tela",
+             "Atualizar bases oficiais com um toque" in gleads.pagina(con))
+    # Item 4: mensagem pronta por setor
+    conferir("mensagem de posto bandeira branca",
+             "bandeira branca" in gleads.modelo_padrao_para_nicho("posto bandeira branca"))
+    conferir("mensagem de escola particular",
+             "matrícula" in gleads.modelo_padrao_para_nicho("escola particular"))
+    conferir("mensagem de hospital filantropico",
+             "filantrópico" in gleads.modelo_padrao_para_nicho("hospital filantrópico"))
+    conferir("mensagem geral continua existindo",
+             "{nome}" in gleads.modelo_padrao_para_nicho("gráfica"))
+    # Item 5: primeiro uso em um minuto
+    pagina_github_uso = (Path(__file__).parent / "docs" / "index.html").read_text(
+        encoding="utf-8")
+    conferir("primeiro uso guiado na pagina e no aplicativo local",
+             "Primeiro uso em um minuto" in pagina_github_uso
+             and "Passo 1 de 4" in pagina_github_uso
+             and "casarComBaseOficial" in pagina_github_uso
+             and "confiança" in pagina_github_uso
+             and "Data da base" in pagina_github_uso)
+    con_zerado = gleads.conectar(Path(tempfile.mkdtemp()) / "zerado.db")
+    conferir("aplicativo zerado guia o primeiro uso",
+             "Primeiro uso em um minuto" in gleads.pagina(con_zerado))
+    con_zerado.close()
+
+
     # Persistencia: guardar, recarregar e conferir que voltou igual
     con_persist = gleads.conectar(banco)
     voltou = con_persist.execute(
