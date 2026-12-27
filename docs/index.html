@@ -205,7 +205,6 @@
   </div>
 </header>
 <main>
-  <p class="aviso-simples">Melhor no computador.</p>
 
   <nav class="abas" id="abas" role="tablist" aria-label="Abas do MAPro">
     <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Web Scraping</button>
@@ -218,7 +217,6 @@
   </nav>
   <section class="cartao" data-aba="garimpo">
     <h2>Web Scraping</h2>
-    <p class="sub" id="primeiroUso">Estado, cidade, bairro e nicho.</p>
     <form class="garimpo" id="formulario" novalidate>
             <label>1 Estado<select id="estado"><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
       <label>2 Cidade<input id="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled></label>
@@ -235,7 +233,6 @@
         <span id="recado"></span>
       </div>
     </form>
-    <p class="dados-linha">Seus dados ficam só neste navegador.</p>
     <div class="fila" id="fila"></div>
   </section>
 
@@ -248,7 +245,6 @@
       <summary><strong>Mapa</strong></summary>
       <p class="sub" id="mapaTitulo"></p>
       <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="about:blank"></iframe>
-      <p class="limite">Contorno quando o Google reconhece o bairro.</p>
     </details>
   </section>
 
@@ -271,7 +267,6 @@
 
   <section class="cartao" data-aba="bases" hidden>
     <h2>Bases oficiais</h2>
-    <p class="sub">Postos, escolas e hospitais, separados. Cole o recorte da cidade.</p>
     <div class="filtros">
       <label>Estado<input id="baseEstado" placeholder="MG"></label>
       <label>Cidade<input id="baseCidade" placeholder="Belo Horizonte"></label>
@@ -294,7 +289,6 @@
 
   <section class="cartao" data-aba="ferramentas" hidden>
     <h2>Ferramentas</h2>
-    <p class="sub">Seus dados ficam só neste navegador.</p>
     <p>
       <button class="botao" id="letras" type="button">Letras grandes</button>
       <button class="botao" id="copia" type="button">Baixar cópia de segurança</button>
@@ -304,14 +298,12 @@
     <div class="ferramentas">
       <div>
         <h3>Importar lista</h3>
-        <p class="sub">Cole a planilha texto. Repetido não duplica.</p>
         <textarea id="importarTexto" rows="5" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea>
         <button class="botao" id="importar" type="button">Importar sem duplicar</button>
         <span id="importarRecado"></span>
       </div>
       <div>
         <h3>Restaurar cópia de segurança</h3>
-        <p class="sub">Cole a cópia. Ela troca os dados atuais.</p>
         <textarea id="restaurarTexto" rows="5"></textarea>
         <button class="botao" id="restaurar" type="button">Restaurar cópia</button>
         <span id="restaurarRecado"></span>
@@ -332,6 +324,8 @@
           <li>Mensagem é rascunho. Revise antes.</li>
           <li>Não abordar fica fora.</li>
           <li>Fontes: IBGE, OpenStreetMap, ViaCEP, ANP, Inep, CNES e Receita.</li>
+          <li>Seus dados ficam só neste navegador. Ninguém vê nada de ninguém.</li>
+          <li>Bairro fora da lista: escreva no campo.</li>
         </ul>
       </div>
     </div>
@@ -345,14 +339,12 @@
       <li>Ligue o <strong>Pages</strong>: <strong>main</strong>, pasta <strong>docs</strong>.</li>
       <li>Seu endereço: <strong>usuario.github.io/MAPro</strong>.</li>
     </ol>
-    <p>Cada um com a sua cópia e os seus dados.</p>
     <p><a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Quero o meu MAPro no GitHub</a></p>
   </section>
 
   <section class="cartao" data-aba="crm" hidden>
     <h2>CRM</h2>
     <p class="sub" id="crmFoco"></p>
-    <p class="sub">Arraste para mudar de etapa.</p>
     <div class="funil" id="funil"></div>
     <div id="foraSituacao"></div>
   </section>
@@ -451,8 +443,6 @@ function atualizarBotaoGarimpo(){
   botao.textContent = falta ? "Falta "+falta : "Fazer a consulta";
   botao.classList.toggle("apagado", !!falta);
   botao.setAttribute("aria-disabled", falta ? "true" : "false");
-  var guia=document.getElementById("primeiroUso");
-  if(guia) guia.textContent = falta ? "Estado, cidade, bairro e nicho." : "Pronto para montar.";
   document.querySelectorAll("[data-nicho-sugestao]").forEach(function(chip){
     chip.classList.toggle("ativo", normalizar(chip.getAttribute("data-nicho-sugestao"))===normalizar(c.nicho.value));
   });
@@ -1142,7 +1132,7 @@ function carregarCidades(uf, manterCidade, depois){
     encherLista("listaCidades", cidades.map(function(c){ return c.nome; }));
     campoCidade.disabled=false;
     campoCidade.placeholder="digite e escolha a cidade de "+uf;
-    lugarRecado(cidades.length+" cidades.");
+    lugarRecado("");
     if(manterCidade){ campoCidade.value=manterCidade; cidadeEscolhida=manterCidade; }
     aoMudarGarimpo();
     if(depois) depois();
@@ -1176,9 +1166,7 @@ function carregarBairros(manterBairro){
     bairrosDaCidade=bairros; encherLista("listaBairros", bairros);
     campoBairro.disabled=false;
     campoBairro.placeholder=bairros.length ? "digite e escolha o bairro, ou escreva o seu" : "escreva o bairro";
-    lugarRecado(bairros.length
-      ? bairros.length+" bairros conhecidos de "+cidade+" pelo OpenStreetMap"+(daGuarda?", guardados neste navegador":"")+". Bairro fora da lista: escreva no campo, sem travar."
-      : "Nenhum bairro conhecido de "+cidade+" na fonte aberta. Escreva o bairro no campo, sem travar.");
+    lugarRecado("");
     if(manterBairro) campoBairro.value=manterBairro;
     aoMudarGarimpo();
   }
