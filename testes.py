@@ -983,8 +983,7 @@ def main():
     conferir("persistencia na pagina: empresas, etapas, tema e garimpo guardados",
              all(x in pagina_dados for x in (
                  "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
-                 "mapro-garimpo", "salvarFoco", "Consulta guardada de volta",
-                 "Seus dados ficam só neste navegador.")))
+                 "mapro-garimpo", "salvarFoco", "Consulta guardada de volta")))
     conferir("aviso de dados fora da frente tambem no aplicativo local",
              "Seus dados ficam só neste computador." not in gleads.pagina(con))
 
@@ -1008,7 +1007,7 @@ def main():
              and (Path(__file__).parent / "README.md").read_text(encoding="utf-8").startswith("# MAPro - Web Scraping"))
     conferir("tela limpa sem texto demais nas duas telas",
              all(x in pagina_limpa for x in ("<h2>Web Scraping</h2>", "1 Estado",
-                 "Seus dados ficam só neste navegador.", "Fontes: IBGE"))
+                 "Fontes: IBGE"))
              and "(obrigatório)" not in pagina_limpa
              and "Primeiro uso em um minuto" not in pagina_limpa
              and "(obrigatório)" not in tela_limpa
@@ -1265,6 +1264,16 @@ def main():
              and _tela_vazia.count("← Voltar") >= 6
              and 'class="marca"' in _tela_vazia
              and "MAPro / Empresas" in _tela_vazia)
+    _sw = (Path(__file__).parent / "docs" / "sw.js").read_text(encoding="utf-8")
+    conferir("guarda nova entrega versao nova sem limpar nada",
+             'mapro-v3' in _sw and 'cache: "no-store"' in _sw
+             and "skipWaiting" in _sw and "clients.claim" in _sw
+             and 'updateViaCache: "none"' in _pagina_vazia
+             and "controllerchange" in _pagina_vazia
+             and all(x not in _pagina_vazia for x in
+                     ("Melhor no computador", "Pronto para montar",
+                      "bairros conhecidos", "Seus dados ficam só neste navegador",
+                      "Fila de bairros", "Consulta pronta")))
     _con_vazio.close()
 
     con.close()
