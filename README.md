@@ -319,6 +319,21 @@ Item de base oficial entra no CRM próprio com um toque, nasce no funil com font
 
 Fontes: [ANP, revendedores de combustíveis](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos), [Inep, Catálogo de Escolas](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/inep-data/catalogo-de-escolas) e [CNES, dados abertos do SUS](https://dadosabertos.saude.gov.br/dataset?tags=CNES). Se uma fonte não responder, o MAPro declara o limite e o caminho de importação do arquivo continua funcionando.
 
+## Pacote instalável
+
+O MAPro também é pacote Python, nome `mapro`, conferido livre no índice de
+pacotes em 2026-12-26. Depois da publicação pelo dono da conta:
+
+```bash
+pip install mapro
+mapro
+```
+
+O comando `mapro` abre o aplicativo local. O coletor do navegador é
+opcional: `pip install "mapro[coletor]"` e depois
+`playwright install chromium`. O caminho de publicação, sem chave guardada,
+está em `docs/PUBLICACAO.md`.
+
 ## Ideia e caminho
 
 A ideia do MAPro, registrada para quem chegar: garimpo por estado, cidade, bairro e nicho, com CRM dentro da própria ferramenta, Google e Receita lado a lado no cartão, só empresa ativa, MEI separado de empresa, sinais de Instagram, WhatsApp, site e pontuação na frente, planilha só pelo botão e cada usuário com os seus dados, ninguém vê nada de ninguém. Por cima disso, as bases oficiais separadas: postos pela ANP com bandeira branca como categoria própria, escolas pelo Inep públicas e particulares, hospitais pelo CNES públicos, filantrópicos e particulares.
