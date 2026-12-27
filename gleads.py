@@ -3368,12 +3368,25 @@ def consultar_local(con, dados, coletor=None):
     validar_garimpo(estado, cidade, bairro, nicho)
     resumos = garimpar_bairros(con, estado, cidade, bairro, nicho,
                                str(dados.get("oferta") or ""), coletor=coletor,
-                               modo=str(dados.get("modo") or "detalhado"))
+                               modo=str(dados.get("modo") or "rápido"))
     empresas = []
     for resumo in resumos:
         empresas.extend(empresa_para_pagina(e) for e in filtrar_funil(
             con, estado, cidade, resumo["bairro"], nicho))
     return {"ok": True, "coletou": True, "resumos": resumos, "empresas": empresas}
+
+
+def origens_do_github():
+    """A pagina do autor e, numa copia, a pagina de quem copiou."""
+    origens = {"https://gazzire.github.io"}
+    for arquivo, padrao in ((BASE / ".git" / "config", r"github\.com[:/]([\w-]+)/"),
+                            (BASE / "minha-pagina.txt", r"(?:https://)?([\w-]+)\.github\.io")):
+        try:
+            for dono in re.findall(padrao, arquivo.read_text(encoding="utf-8")):
+                origens.add("https://" + dono.lower() + ".github.io")
+        except OSError:
+            pass
+    return origens
 
 
 class Manipulador(BaseHTTPRequestHandler):
@@ -3382,7 +3395,7 @@ class Manipulador(BaseHTTPRequestHandler):
 
     def origem_permitida(self):
         origem = self.headers.get("Origin") or ""
-        if origem == "https://gazzire.github.io" or re.fullmatch(
+        if origem in origens_do_github() or re.fullmatch(
                 r"http://(127\.0\.0\.1|localhost)(:\d+)?", origem):
             return origem
         return ""
@@ -3502,6 +3515,10 @@ class Manipulador(BaseHTTPRequestHandler):
     def do_POST(self):
         tamanho = int(self.headers.get("Content-Length") or 0)
         bruto = self.rfile.read(tamanho)
+        # Ligado o tempo todo: pagina de fora nao pode mandar gravar nada aqui.
+        if self.headers.get("Origin") and not self.origem_permitida():
+            self.responder_json({"ok": False, "erro": "Página não autorizada."}, status=403)
+            return
         if urlparse(self.path).path == "/api/consultar":
             con = conectar()
             try:
@@ -3663,6 +3680,8 @@ def main():
         con.close()
         return
     con.close()
+    if "segundo-plano" in sys.argv:
+        os.environ["MAPRO_NAVEGADOR_OCULTO"] = "1"  # sem janela na frente
     servidor = ThreadingHTTPServer(("127.0.0.1", PORTA), Manipulador)
     print("MAPro ligado em http://127.0.0.1:" + str(PORTA) + " (Ctrl+C desliga)")
     servidor.serve_forever()

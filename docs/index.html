@@ -1449,7 +1449,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
         .then(function(){ return tentarServidor(vezes-1); });
     });
   }
-  tentarServidor(4).catch(function(){
+  function tentarLocal(){
     return buscarLocal("/api/saude", {}, 2500).then(function(resp){
       if(!resp.ok) throw new Error("sem-servidor");
       return resp.json();
@@ -1461,24 +1461,35 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
         body:JSON.stringify({estado:estado,cidade:cidade,
           bairro:bairros.join(", "),nicho:nicho})}, 900000);
     });
-  }).then(function(resp){
-    return resp.json().then(function(dados){
-      if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
-      return dados;
-    });
-  }).then(function(dados){
-    bairros.forEach(function(bairro){
-      coletasReais[chaveConsulta(estado,cidade,bairro,nicho)] = true;
-    });
-    salvarColetasReais();
-    juntarEmpresasDoLocal(dados.empresas);
-    estadoConsulta = {tipo:"pronto", mensagem:""};
-    desenharEstadoColeta();
-    desenharTudo();
-    if(typeof mostrarAba === "function") mostrarAba("mapa");
-  }).catch(function(erro){
+  }
+  // O computador e o servidor buscam ao mesmo tempo. Quem chega primeiro ja
+  // aparece na tela; o outro soma o que faltou, sem repetir empresa.
+  var chegou = false, falhas = [];
+  function receber(promessa){
+    return promessa.then(function(resp){
+      return resp.json().then(function(dados){
+        if(!resp.ok || !dados.ok) throw new Error(dados.erro || "A coleta parou.");
+        return dados;
+      });
+    }).then(function(dados){
+      bairros.forEach(function(bairro){
+        coletasReais[chaveConsulta(estado,cidade,bairro,nicho)] = true;
+      });
+      salvarColetasReais();
+      juntarEmpresasDoLocal(dados.empresas);
+      var primeira = !chegou; chegou = true;
+      estadoConsulta = {tipo:"pronto", mensagem:""};
+      desenharEstadoColeta();
+      desenharTudo();
+      if(primeira && typeof mostrarAba === "function") mostrarAba("mapa");
+    }).catch(function(erro){ falhas.push(erro); });
+  }
+  Promise.all([receber(tentarLocal()), receber(tentarServidor(4))]).then(function(){
+    if(chegou) return;
+    var motivo = falhas.map(function(e){ return String(e && e.message || e); })
+      .filter(function(m){ return m !== "sem-servidor" && !/fetch|abort/i.test(m); })[0];
     estadoConsulta = respondeu
-      ? {tipo:"erro", mensagem:String(erro && erro.message || erro)}
+      ? {tipo:"erro", mensagem: motivo || "A coleta parou."}
       : {tipo:"sem-local", mensagem:""};
     mostrarAba("garimpo");
     desenharEstadoColeta();
