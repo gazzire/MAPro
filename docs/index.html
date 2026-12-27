@@ -1800,6 +1800,20 @@ document.getElementById("abas").addEventListener("keydown", function(ev){
 var abaInicial = (location.hash || "#garimpo").slice(1);
 if(["garimpo","mapa","crm","bases","agenda","relatorio","ferramentas"].indexOf(abaInicial) < 0) abaInicial = "garimpo";
 mostrarAba(abaInicial);
+var VERSAO_PAGINA = "2026-12-27-guarda-v4";
+function conferirVersaoNova(){
+  fetch("versao.json?t=" + Date.now(), {cache: "no-store"})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      if(!d || !d.versao || d.versao === VERSAO_PAGINA) return;
+      var chave = "mapro-recarregou-" + d.versao;
+      try{
+        if(sessionStorage.getItem(chave)) return;
+        sessionStorage.setItem(chave, "1");
+      }catch(err){}
+      window.location.reload();
+    }).catch(function(){});
+}
 if("serviceWorker" in navigator){
   var jaRecarregou = false;
   navigator.serviceWorker.addEventListener("controllerchange", function(){
@@ -1807,10 +1821,23 @@ if("serviceWorker" in navigator){
     jaRecarregou = true;
     window.location.reload();
   });
-  window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})
-      .then(function(reg){ return reg.update(); }).catch(function(){});
-  });
+  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})
+    .then(function(reg){
+      function procurarNova(){
+        reg.update().then(function(){
+          if(reg.waiting) reg.waiting.postMessage({tipo: "assumir-agora"});
+        }).catch(function(){});
+        conferirVersaoNova();
+      }
+      procurarNova();
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden) procurarNova();
+      });
+      window.addEventListener("focus", procurarNova);
+      setInterval(procurarNova, 60000);
+    }).catch(function(){ conferirVersaoNova(); });
+} else {
+  conferirVersaoNova();
 }
 </script>
 </body>

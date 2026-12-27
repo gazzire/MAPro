@@ -1268,10 +1268,15 @@ def main():
              and "MAPro / Empresas" in _tela_vazia)
     _sw = (Path(__file__).parent / "docs" / "sw.js").read_text(encoding="utf-8")
     conferir("guarda nova entrega versao nova sem limpar nada",
-             'mapro-v3' in _sw and 'cache: "no-store"' in _sw
+             'mapro-v4' in _sw and 'cache: "no-store"' in _sw
              and "skipWaiting" in _sw and "clients.claim" in _sw
+             and "tela.navigate(tela.url)" in _sw
+             and "tinhaAntiga" in _sw and "assumir-agora" in _sw
              and 'updateViaCache: "none"' in _pagina_vazia
              and "controllerchange" in _pagina_vazia
+             and "conferirVersaoNova" in _pagina_vazia
+             and "2026-12-27-guarda-v4" in _pagina_vazia
+             and (Path(__file__).parent / "docs" / "versao.json").exists()
              and all(x not in _pagina_vazia for x in
                      ("Melhor no computador", "Pronto para montar",
                       "bairros conhecidos", "Seus dados ficam só neste navegador",
