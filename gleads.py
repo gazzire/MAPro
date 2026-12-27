@@ -1881,6 +1881,13 @@ def navegador_visivel():
     return (os.environ.get("MAPRO_NAVEGADOR_OCULTO") or os.environ.get("GLEADS_NAVEGADOR_OCULTO", "")) != "1"
 
 
+# Servidor de 512 MB: um processo de pagina so e sem desenhar o mapa.
+MODO_ECONOMICO = ["--disable-gpu", "--disable-webgl", "--disable-3d-apis",
+                  "--disable-dev-shm-usage", "--no-zygote", "--renderer-process-limit=1",
+                  "--disable-features=site-per-process", "--disable-extensions",
+                  "--js-flags=--max-old-space-size=256"]
+
+
 def abrir_navegador(sync_playwright):
     """
     Navegador real, visível e deslogado por construcao: contexto novo,
@@ -1888,17 +1895,21 @@ def abrir_navegador(sync_playwright):
     """
     playwright = sync_playwright().start()
     try:
-        navegador = playwright.chromium.launch(headless=not navegador_visivel())
+        navegador = playwright.chromium.launch(
+            headless=not navegador_visivel(),
+            args=[] if navegador_visivel() else MODO_ECONOMICO)
     except Exception:
         playwright.stop()
         raise
     navegador._mapro_playwright = playwright
-    contexto = navegador.new_context(locale="pt-BR")
+    contexto = navegador.new_context(
+        locale="pt-BR", viewport=None if navegador_visivel() else {"width": 800, "height": 600})
     pagina = contexto.new_page()
     if not navegador_visivel():
         # No servidor de 512 MB: sem imagem, fonte e video, a lista vem igual.
         pagina.route("**/*", lambda rota: rota.abort()
                      if rota.request.resource_type in ("image", "font", "media")
+                     or "/maps/vt" in rota.request.url
                      else rota.continue_())
     return navegador, pagina
 
