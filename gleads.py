@@ -1797,6 +1797,16 @@ def ler_cartao_da_lista(cartao):
     telefone = re.search(r">\s*(?:\((\d{2})\)|\+55\s(\d{2}))\s?(9?\d{4}-\d{4})\s*<", cartao)
     if telefone:
         dados["telefone"] = "(" + (telefone.group(1) or telefone.group(2)) + ") " + telefone.group(3)
+    else:
+        # Outro jeito de escrever: ler o campo do telefone e ficar so com os numeros.
+        campo = re.search(r'class="UsdlK"[^>]*>([^<]+)<', cartao)
+        numeros = re.sub(r"\D", "", html_lib.unescape(campo.group(1))) if campo else ""
+        if len(numeros) in (12, 13) and numeros.startswith("55"):
+            numeros = numeros[2:]
+        elif len(numeros) in (11, 12) and numeros.startswith("0"):
+            numeros = numeros[1:]
+        if len(numeros) in (10, 11):
+            dados["telefone"] = f"({numeros[:2]}) {numeros[2:-4]}-{numeros[-4:]}"
     for marca in re.findall(r"<a\b[^>]*>", cartao):
         destino = re.search(r'\shref="(http[^"]+)"', marca)
         if destino and 'data-value="Website"' in marca:
@@ -1840,6 +1850,11 @@ def ler_lista_html(html):
                    "codigo_lugar": codigo, "link_maps": link}
         empresa.update(ler_cartao_da_lista(cartao))
         empresas.append(empresa)
+    if empresas:
+        # Vai para o registro do servidor: mostra se o Google mandou o telefone na lista.
+        print(f"lista: {len(empresas)} empresas, "
+              f"{sum(1 for e in empresas if e['telefone'])} com telefone, "
+              f"{html.count('UsdlK')} campos de telefone na pagina", flush=True)
     return empresas
 
 

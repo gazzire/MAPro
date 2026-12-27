@@ -1431,6 +1431,11 @@ def main():
     conferir("telefone escrito com +55 pelo Google vira o formato brasileiro",
              _fora[0]["telefone"] == "(31) 99999-0000", str(_fora))
 
+    _outro = gleads.ler_lista_html(_cartao.replace(
+        ">(31) 99999-0000<", ' class="UsdlK" dir="ltr">031 3201 2998<'))
+    conferir("telefone em outro formato ainda e lido pelos numeros",
+             _outro[0]["telefone"] == "(31) 3201-2998", str(_outro))
+
     import os as _os
     import servidor_coletor as _sc
     _antes = _os.environ.get("RENDER_GIT_REPO_SLUG")
