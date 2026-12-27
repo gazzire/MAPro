@@ -2810,7 +2810,6 @@ html{scroll-behavior:smooth}
 """ + aviso_html + """
 
 <form class="garimpo" id="formulario" method="post" action="/garimpar" novalidate>
-<label>CEP<input id="cepLugar" name="cep_lugar" inputmode="numeric" placeholder="30140-071" autocomplete="off"></label>
 <label>1 Estado<select id="estado" name="estado"><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
 <label>2 Cidade<input id="cidade" name="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled></label>
 <label>3 Bairro<input id="bairro" name="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled></label>
@@ -2870,7 +2869,7 @@ function buscarComTentativa(url, opcoes, tentativas){
   }
   return tentar(tentativas);
 }
-function camposGarimpo(){return{cep:document.getElementById("cepLugar"),estado:document.getElementById("estado"),cidade:document.getElementById("cidade"),bairro:document.getElementById("bairro"),nicho:document.getElementById("nicho")};}
+function camposGarimpo(){return{cep:document.getElementById("nicho"),estado:document.getElementById("estado"),cidade:document.getElementById("cidade"),bairro:document.getElementById("bairro"),nicho:document.getElementById("nicho")};}
 function salvarRascunho(){var c=camposGarimpo();if(!c.estado)return;
   try{localStorage.setItem("mapro-rascunho",JSON.stringify({cep:c.cep?c.cep.value:"",estado:c.estado.value,cidade:c.cidade.value,bairro:c.bairro.value,nicho:c.nicho.value}));}catch(err){}}
 function atualizarBotaoGarimpo(){var c=camposGarimpo(),botao=document.getElementById("montarGarimpo");
@@ -3005,42 +3004,13 @@ function zerarCascata(){
   var campoBairro=document.getElementById("bairro");
   if(campoCidade){ campoCidade.disabled=true; campoCidade.placeholder="escolha o estado primeiro"; }
   if(campoBairro){ campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro"; }
-  var cep=document.getElementById("cepLugar"); if(cep) cep.value="";
   lugarRecado("Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem.");
-}
-function preencherPorCep(cep){
-  var digitos=String(cep||"").replace(/\\D/g,"");
-  if(digitos.length!==8) return;
-  lugarRecado("Conferindo o CEP "+digitos.slice(0,5)+"-"+digitos.slice(5)+"...");
-  var cepGuardado=guardaLocal("mapro-cep-"+digitos);
-  (cepGuardado?Promise.resolve(cepGuardado)
-    :buscarComTentativa("https://viacep.com.br/ws/"+digitos+"/json/")
-      .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
-      .then(function(d){ if(d&&!d.erro)guardaLocal("mapro-cep-"+digitos,d); return d; }))
-    .then(function(d){
-      if(!d || d.erro) throw new Error("nao-achado");
-      var uf=String(d.uf||"").toUpperCase(), cidade=d.localidade||"", bairro=d.bairro||"";
-      document.getElementById("estado").value=uf;
-      carregarCidades(uf, cidade, function(){
-        document.getElementById("cidade").value=cidade; cidadeEscolhida=cidade;
-        carregarBairros(bairro);
-        document.getElementById("bairro").value=bairro;
-        lugarRecado("CEP conferido: "+(d.logradouro||"")+", bairro "+bairro+", "+cidade+", "+uf+". Estado, cidade e bairro preenchidos pelo CEP.");
-        aoMudarGarimpo();
-      });
-    })
-    .catch(function(erro){
-      lugarRecado(erro.message==="nao-achado"
-        ? "CEP não achado. Lugar não conferido, confira o número ou escolha estado, cidade e bairro na mão."
-        : "CEP fora do ar, tentei de novo. Lugar não conferido, nada foi inventado.");
-    });
 }
 function iniciarCascataLugares(){
   var campoEstado=document.getElementById("estado");
   var campoCidade=document.getElementById("cidade");
   var campoBairro=document.getElementById("bairro");
-  var campoCep=document.getElementById("cepLugar");
-  if(!campoEstado || !campoCidade || !campoBairro) return;
+    if(!campoEstado || !campoCidade || !campoBairro) return;
   campoEstado.addEventListener("change", function(){ aoMudarGarimpo();
     campoCidade.value=""; campoBairro.value=""; cidadeEscolhida="";
     encherLista("listaBairros",[]); bairrosDaCidade=[];
@@ -3079,11 +3049,6 @@ function iniciarCascataLugares(){
   if(campoNicho){campoNicho.addEventListener("input",aoMudarGarimpo);campoNicho.addEventListener("change",aoMudarGarimpo);}
   document.querySelectorAll("[data-nicho-sugestao]").forEach(function(chip){
     chip.addEventListener("click",function(){if(campoNicho){campoNicho.value=chip.getAttribute("data-nicho-sugestao");campoNicho.focus();}aoMudarGarimpo();});});
-  if(campoCep) campoCep.addEventListener("input", function(){ aoMudarGarimpo();
-    var d=campoCep.value.replace(/\\D/g,"").slice(0,8);
-    campoCep.value=d.length>5 ? d.slice(0,5)+"-"+d.slice(5) : d;
-    if(d.length===8) preencherPorCep(d);
-  });
 }
 try{iniciarCascataLugares();}catch(err){}
 try{restaurarRascunho();}catch(err){}
