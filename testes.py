@@ -357,8 +357,7 @@ def main():
              "Baixar planilha" in html_pagina and "/planilha.csv?" in html_pagina
              and "bairro=Savassi" in html_pagina)
     conferir("tela pede os quatro obrigatorios e filtra por nicho",
-             "4. Nicho" in html_pagina and "Filtrar nicho" in html_pagina
-             and "os quatro juntos" in html_pagina)
+             "4 Nicho" in html_pagina and ">Nicho<" in html_pagina)
     planilha = gleads.gerar_planilha_csv(
         gleads.filtrar_funil(con, "MG", "Belo Horizonte", "Savassi"))
     linhas_planilha = planilha.strip().splitlines()
@@ -382,7 +381,7 @@ def main():
     conferir("agenda separa atrasadas e hoje com aviso na tela",
              [e["id"] for e in agenda["atrasadas"]] == [pior["id"]]
              and [e["id"] for e in agenda["hoje"]] == [so_rede["id"]]
-             and "Agenda de retorno" in gleads.pagina(con)
+             and "Agenda" in gleads.pagina(con)
              and "atrasada" in gleads.pagina(con), agenda.keys())
     try:
         gleads.definir_retorno(con, pior["id"], "x", "30/12/2026")
@@ -425,7 +424,7 @@ def main():
              and rel["responderam"] >= 2 and rel["clientes"] == 1
              and any(x["bairro"] == "Savassi" for x in rel["por_bairro"])
              and rel["bairro_que_mais_rende"]["bairro"] == "Savassi", rel)
-    conferir("relatorio aparece na tela", "Relatório simples" in gleads.pagina(con)
+    conferir("relatorio aparece na tela", "Relatório" in gleads.pagina(con)
              and "Bairro que mais rende" in gleads.pagina(con))
 
     html_anuncio = html_ficha.replace("</body>",
@@ -475,14 +474,14 @@ def main():
 
     pagina_completa = gleads.pagina(con)
     conferir("ajuda, letras grandes, modo claro e escuro na tela",
-             "Ajuda rápida" in pagina_completa and "Letras grandes" in pagina_completa
+             "Ajuda" in pagina_completa and "Letras grandes" in pagina_completa
              and "☀ Modo claro" in pagina_completa and "☾ Modo escuro" in pagina_completa)
     conferir("tenha o seu MAPro com Fork e Pages na tela",
              "Tenha o seu MAPro" in pagina_completa and "Fork" in pagina_completa
              and "usuario.github.io/MAPro" in pagina_completa
-             and "sem misturar com os dados de ninguém" in pagina_completa)
+             and "Cada um com a sua cópia" in pagina_completa)
     conferir("CRM proprio com funil horizontal arrastavel na tela",
-             "CRM próprio: funil que arrasta para o lado" in pagina_completa
+             "<h2>CRM</h2>" in pagina_completa
              and "flex-wrap:nowrap" in pagina_completa
              and "data-alca" in pagina_completa
              and "data-etapa" in pagina_completa
@@ -493,18 +492,17 @@ def main():
              all(('data-ir="' + aba + '"') in pagina_github for aba in
                  ("garimpo", "mapa", "crm", "agenda", "relatorio", "ferramentas"))
              and "function doFoco" in pagina_github
-             and "Ainda não há empresa de" in pagina_github
-             and "Nenhuma empresa de outro nicho é mostrada como resultado" in pagina_github)
+             and "Sem empresa de" in pagina_github)
     pagina_github = pathlib.Path(__file__).with_name("docs").joinpath("index.html").read_text(encoding="utf-8")
     conferir("abre zerado, prova so pelo botao, limpar volta ao zero",
              "var EMPRESAS = []" in pagina_github
              and 'id="carregarProva"' in pagina_github
              and 'id="limparTudo"' in pagina_github
              and 'value="MG" selected' not in pagina_github
-             and '<option value="">Escolha o estado</option>' in pagina_github
-             and "Funciona melhor no computador" in pagina_github
-             and "Carregar empresas de prova" in pagina_completa
-             and "Limpar tudo" in pagina_completa)
+             and '<option value="">Escolha</option>' in pagina_github
+             and "Melhor no computador" in pagina_github
+             and "Empresas de prova" in pagina_completa
+             and ">Limpar</button>" in pagina_completa)
     conferir("cartoes simples igual ao Google na pagina ativa",
              all(x in pagina_github for x in
                  ("function pilulas", "☎ Ligar", "➤ Rotas", "◎ Site",
@@ -540,9 +538,9 @@ def main():
              and "prefers-reduced-motion" in pagina_completa)
     conferir("menos e mais: topo enxuto e textos curtos",
              "Abrir no GitHub</a>" not in pagina_github.split("<main>")[0]
-             and "Funciona melhor no computador" in pagina_github
-             and "os quatro juntos. Vários bairros" in pagina_github
-             and "Arraste o cartão para outra etapa. Fica guardado." in pagina_completa)
+             and "Melhor no computador" in pagina_github
+             and "Estado, cidade, bairro e nicho." in pagina_github
+             and "Arraste para mudar de etapa." in pagina_completa)
 
     # CNPJ na Receita: mascara, digito verificador, resultado guardado,
     # fontes lado a lado, divergencia, so ativa no funil, MEI separado
@@ -658,7 +656,7 @@ def main():
                  gleads.filtrar_funil(con)))
     conferir("completude: garimpar, CRM, agenda, relatorio, importar, copia, ajuda, fork",
              all(x in pagina_github_sinais for x in (
-                 "Garimpo", "CRM", "Agenda", "Relatório", "Importar lista existente",
+                 "Garimpo", "CRM", "Agenda", "Relatório", "Importar lista",
                  "Baixar cópia de segurança", "Ajuda", "Fork", "Baixar planilha",
                  "Mensagem preparada")))
 
@@ -750,7 +748,7 @@ def main():
     pagina_bases = gleads.pagina(con)
     conferir("aba de bases no aplicativo local com tres listas separadas",
              all(x in pagina_bases for x in (
-                 "Bases oficiais, tudo separado", "Postos de gasolina", "Escolas",
+                 "Bases oficiais", "Postos de gasolina", "Escolas",
                  "Hospitais", "Bandeira branca", "Enviar selecionados para o CRM",
                  "Está na base oficial e não está no Google")))
     pagina_github_bases = (Path(__file__).parent / "docs" / "index.html").read_text(
@@ -803,7 +801,7 @@ def main():
     conferir("atualizar com um toque declara aviso quando a fonte nao responde",
              atualizacao["recortes"] >= 1 and len(atualizacao["avisos"]) >= 1, atualizacao)
     conferir("botao de atualizar e aviso de base velha na tela",
-             "Atualizar bases oficiais com um toque" in gleads.pagina(con))
+             "Atualizar bases" in gleads.pagina(con))
     # Item 4: mensagem pronta por setor
     conferir("mensagem de posto bandeira branca",
              "bandeira branca" in gleads.modelo_padrao_para_nicho("posto bandeira branca"))
@@ -817,14 +815,14 @@ def main():
     pagina_github_uso = (Path(__file__).parent / "docs" / "index.html").read_text(
         encoding="utf-8")
     conferir("primeiro uso guiado na pagina e no aplicativo local",
-             "Primeiro uso em um minuto" in pagina_github_uso
-             and "Passo 1 de 4" in pagina_github_uso
+             "Estado, cidade, bairro e nicho." in pagina_github_uso
+             and "1 Estado" in pagina_github_uso
              and "casarComBaseOficial" in pagina_github_uso
              and "confiança" in pagina_github_uso
              and "Data da base" in pagina_github_uso)
     con_zerado = gleads.conectar(Path(tempfile.mkdtemp()) / "zerado.db")
     conferir("aplicativo zerado guia o primeiro uso",
-             "Primeiro uso em um minuto" in gleads.pagina(con_zerado))
+             "Estado, cidade, bairro e nicho." in gleads.pagina(con_zerado))
     con_zerado.close()
 
 
@@ -849,8 +847,8 @@ def main():
     conferir("cascata na pagina e no local: estado, cidade, bairro e CEP",
              all(x in pagina_cascata and x in tela_local_cascata for x in (
                  "listaCidades", "listaBairros", "cepLugar", "iniciarCascataLugares",
-                 "escolha o estado primeiro", "escolha a cidade primeiro",
-                 "MG | Minas Gerais", "Cidades pelo IBGE")))
+                 "1 Estado", "2 Cidade", "3 Bairro",
+                 "MG | Minas Gerais", "Fontes: IBGE")))
     conferir("trocar estado limpa cidade e bairro, trocar cidade limpa bairro",
              'campoCidade.value=""; campoBairro.value=""' in pagina_cascata
              and 'campoBairro.value=""; encherLista("listaBairros",[])' in pagina_cascata)
@@ -858,8 +856,8 @@ def main():
              "Bairro fora da lista: escreva no campo" in pagina_cascata
              and "sem travar" in pagina_cascata)
     conferir("carregando e erro declarados sem inventar lista",
-             "Buscando as cidades de" in pagina_cascata
-             and "Não deu para buscar as cidades no IBGE agora" in pagina_cascata
+             "Buscando cidades..." in pagina_cascata
+             and "Sem lista agora. Digite a cidade." in pagina_cascata
              and "mapro-cidades-" in pagina_cascata
              and "mapro-bairros-" in pagina_cascata)
     # CEP como chave de conferencia do lugar
@@ -910,12 +908,11 @@ def main():
 
     conferir("mapa rebaixado: empresas primeiro, apoio recolhivel menor",
              pagina_cascata.index('id="empresas"') < pagina_cascata.index('id="mapaApoio"')
-             and "Ver mapa do bairro" in pagina_cascata
-             and "fora do caminho principal" in pagina_cascata
+             and "<strong>Mapa</strong>" in pagina_cascata
              and "height:300px" in pagina_cascata
              and "definirMapa" in pagina_cascata
-             and tela_local_cascata.index("Empresas do bairro") < tela_local_cascata.index('id="mapaApoio"')
-             and "Ver mapa do bairro" in tela_local_cascata)
+             and tela_local_cascata.index("<h2>Empresas (") < tela_local_cascata.index('id="mapaApoio"')
+             and "<strong>Mapa</strong>" in tela_local_cascata)
 
 
     # Selecao manual: so o selecionado nasce no CRM, nunca automatico
@@ -934,12 +931,12 @@ def main():
     tela_escolha = gleads.pagina(con_escolha)
     conferir("area de escolha com caixa, contador e botoes no local",
              all(x in tela_escolha for x in (
-                 "Área de escolha", "caixa-escolha", "contadorEscolha",
+                 "caixa-escolha", "contadorEscolha",
                  "Selecionar todos os filtrados", "Enviar selecionados para o CRM")))
     pagina_escolha = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
     conferir("area de escolha com caixa, contador e botoes na pagina",
              all(x in pagina_escolha for x in (
-                 "Área de escolha", "data-escolha", "contadorEscolha",
+                 "data-escolha", "contadorEscolha",
                  "Selecionar todos os filtrados", "Enviar selecionados para o CRM",
                  "Já está no CRM", "data-base-escolha", "enviarSelecionadasParaCrm")))
     con_escolha.close()
@@ -958,19 +955,30 @@ def main():
              all(x in pagina_dados for x in (
                  "mapro-empresas-completo", "mapro-etapas", "mapro-tema",
                  "mapro-garimpo", "salvarFoco", "Garimpo guardado de volta",
-                 "Seus dados ficam só com você", "Ninguém vê nada de ninguém")))
+                 "Seus dados ficam só neste navegador.")))
     conferir("aviso de dados tambem no aplicativo local",
-             "Seus dados ficam só com você" in gleads.pagina(con))
+             "Seus dados ficam só neste computador." in gleads.pagina(con))
 
     gleads.limpar_tudo(con)
     conferir("limpar tudo zera o banco local",
              con.execute("SELECT COUNT(*) c FROM empresas").fetchone()["c"] == 0)
     conferir("ferramentas na tela: importar, restaurar, modelo, copia",
              all(x in pagina_completa for x in
-                 ("Importar lista existente", "Restaurar cópia de segurança",
-                  "Modelo de mensagem por nicho", "Baixar cópia de segurança",
+                 ("Importar lista", "Restaurar cópia de segurança",
+                  "Mensagem por nicho", "Baixar cópia de segurança",
                   "Conferir atualização")))
 
+
+    # Tela limpa: rotulo curto, sem paragrafo, fonte so na ajuda
+    pagina_limpa = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    tela_limpa = gleads.pagina(con)
+    conferir("tela limpa sem texto demais nas duas telas",
+             all(x in pagina_limpa for x in ("<h2>Garimpo</h2>", ">CEP<", "1 Estado",
+                 "Seus dados ficam só neste navegador.", "Fontes: IBGE"))
+             and "(obrigatório)" not in pagina_limpa
+             and "Primeiro uso em um minuto" not in pagina_limpa
+             and "(obrigatório)" not in tela_limpa
+             and "Primeiro uso em um minuto" not in tela_limpa)
 
     con.close()
 

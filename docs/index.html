@@ -29,8 +29,8 @@
   body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--fundo);color:var(--texto);line-height:1.55}
   button,input,select,textarea{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   :focus-visible{outline:3px solid var(--destaque);outline-offset:2px;border-radius:6px}
-  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:34px 32px 22px;max-width:1280px;margin:0 auto;flex-wrap:wrap}
-  header h1{margin:0;font-size:52px;font-weight:400;letter-spacing:-1.5px;line-height:1}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:24px 32px 10px;max-width:1280px;margin:0 auto;flex-wrap:wrap}
+  header h1{margin:0;font-size:42px;font-weight:400;letter-spacing:-1.5px;line-height:1}
   header h1 span{color:var(--destaque);font-style:italic}
   header p{margin:8px 0 0;color:var(--suave);font-size:17px;font-style:italic}
   .botao{background:var(--painel);color:var(--texto);border:1.5px solid var(--linha-forte);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
@@ -43,17 +43,20 @@
   .aviso-simples strong{color:var(--texto)}
   .aviso{background:var(--aviso-fundo);border:1px solid var(--linha);border-left:4px solid var(--destaque);border-radius:10px;padding:12px 16px;color:var(--suave);font-size:15px;margin:0 0 14px;max-width:760px}
   .aviso strong{color:var(--texto)}
-  .abas{background:var(--painel);border:1px solid var(--linha);border-radius:14px 14px 0 0;padding:6px 10px 0;display:flex;gap:4px;flex-wrap:wrap;margin:26px 0 30px;border-bottom:1px solid var(--linha);padding-bottom:0}
+  .abas{background:var(--painel);border:1px solid var(--linha);border-radius:14px 14px 0 0;padding:6px 10px 0;display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 24px;border-bottom:1px solid var(--linha);padding-bottom:0}
   .abas button{background:none;border:none;border-bottom:3px solid transparent;color:var(--suave);padding:10px 16px;font-size:16px;cursor:pointer;margin-bottom:-1px}
   .abas button:hover{color:var(--texto)}
   .abas button.ativa{color:var(--destaque);border-bottom-color:var(--destaque);font-weight:800;background:var(--painel2);border-radius:10px 10px 0 0}
   [data-aba][hidden]{display:none !important}
-  .cartao{padding:6px 0 30px;margin-bottom:10px}
+  .cartao{padding:2px 0 28px;margin-bottom:8px}
+  .botao.discreto{border-color:transparent;background:none;color:var(--suave);padding:10px 8px}
+  .botao.discreto:hover{color:var(--texto);background:none;border-color:transparent}
+  .dados-linha{color:var(--suave);font-size:13.5px;margin:14px 0 0}
   .cartao h2{margin:0 0 8px;font-size:30px;font-weight:400;letter-spacing:-.5px}
-  .cartao .sub{color:var(--suave);font-size:16px;margin:0 0 22px;max-width:720px}
+  .cartao .sub{color:var(--suave);font-size:16px;margin:0 0 18px;max-width:720px}
   form.garimpo{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
   form.garimpo label{font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:8px;text-transform:uppercase;letter-spacing:.8px;font-family:system-ui,sans-serif}
-  form.garimpo input{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
+  form.garimpo input,form.garimpo select{background:var(--campo);border:1.5px solid var(--linha-forte);border-radius:12px;color:var(--texto);padding:15px 16px;font-size:17px;width:100%}
   form.garimpo input::placeholder{color:var(--placeholder);font-style:italic}
   form.garimpo .acoes{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
   #recado{font-size:15px}
@@ -143,7 +146,7 @@
     .cartao h2{font-size:25px}
     footer{padding:0 18px 30px}
   }
-  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr} }
+  @media (max-width:520px){ form.garimpo{grid-template-columns:1fr 1fr;gap:14px} form.garimpo label:nth-of-type(5){grid-column:1/-1} }
   @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important;transition:none !important}}
 </style>
 </head>
@@ -151,7 +154,7 @@
 <header>
   <div>
     <h1>MA<span>Pro</span></h1>
-    <p>Garimpo no Google Maps por estado, cidade, bairro e nicho, com CRM próprio.</p>
+    <p>Garimpo por bairro, CRM próprio.</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="botao" id="tema" type="button" aria-pressed="false">☀ Modo claro</button>
@@ -159,7 +162,7 @@
   </div>
 </header>
 <main>
-  <p class="aviso-simples"><strong>Funciona melhor no computador.</strong> No celular fica mais apertado, mas dá para usar. A coleta de verdade roda no aplicativo local; aqui nada é raspado.</p>
+  <p class="aviso-simples">Melhor no computador.</p>
 
   <nav class="abas" id="abas" role="tablist" aria-label="Abas do MAPro">
     <button type="button" data-ir="garimpo" role="tab" aria-selected="true" class="ativa">Garimpo</button>
@@ -171,44 +174,43 @@
     <button type="button" data-ir="ferramentas" role="tab" aria-selected="false">Ferramentas</button>
   </nav>
   <section class="cartao" data-aba="garimpo">
-    <h2>Monte o garimpo do bairro</h2>
-    <p class="sub" id="primeiroUso"><strong>Primeiro uso em um minuto.</strong> Passo 1 de 4: preencha o estado. Depois cidade, bairro e nicho, um de cada vez, e aperte Montar garimpo.</p>
-    <p class="sub">Estado, cidade, bairro e nicho, os quatro juntos. Vários bairros: separe por vírgula.</p>
-    <p class="sub"><strong>Seus dados ficam só com você</strong>, neste navegador, sem conta e sem servidor recebendo nada. Ninguém vê nada de ninguém. Para levar para outro aparelho, baixe a cópia de segurança em Ferramentas e restaure lá.</p>
+    <h2>Garimpo</h2>
+    <p class="sub" id="primeiroUso">Estado, cidade, bairro e nicho.</p>
     <form class="garimpo" id="formulario" novalidate>
-      <label>Tem o CEP? Digite e preenche estado, cidade e bairro<input id="cepLugar" inputmode="numeric" placeholder="exemplo: 30140-071" autocomplete="off"></label>
-      <label>1. Estado (obrigatório)<select id="estado" required><option value="">Escolha o estado</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
-      <label>2. Cidade (obrigatório)<input id="cidade" list="listaCidades" placeholder="escolha o estado primeiro" autocomplete="off" disabled required></label>
-      <label>3. Bairro, o recorte do garimpo (obrigatório)<input id="bairro" list="listaBairros" placeholder="escolha a cidade primeiro" autocomplete="off" disabled required></label>
+      <label>CEP<input id="cepLugar" inputmode="numeric" placeholder="30140-071" autocomplete="off"></label>
+      <label>1 Estado<select id="estado" required><option value="">Escolha</option><option value="AC">AC | Acre</option><option value="AL">AL | Alagoas</option><option value="AP">AP | Amapá</option><option value="AM">AM | Amazonas</option><option value="BA">BA | Bahia</option><option value="CE">CE | Ceará</option><option value="DF">DF | Distrito Federal</option><option value="ES">ES | Espírito Santo</option><option value="GO">GO | Goiás</option><option value="MA">MA | Maranhão</option><option value="MT">MT | Mato Grosso</option><option value="MS">MS | Mato Grosso do Sul</option><option value="MG">MG | Minas Gerais</option><option value="PA">PA | Pará</option><option value="PB">PB | Paraíba</option><option value="PR">PR | Paraná</option><option value="PE">PE | Pernambuco</option><option value="PI">PI | Piauí</option><option value="RJ">RJ | Rio de Janeiro</option><option value="RN">RN | Rio Grande do Norte</option><option value="RS">RS | Rio Grande do Sul</option><option value="RO">RO | Rondônia</option><option value="RR">RR | Roraima</option><option value="SC">SC | Santa Catarina</option><option value="SP">SP | São Paulo</option><option value="SE">SE | Sergipe</option><option value="TO">TO | Tocantins</option></select></label>
+      <label>2 Cidade<input id="cidade" list="listaCidades" placeholder="Cidade" autocomplete="off" disabled required></label>
+      <label>3 Bairro<input id="bairro" list="listaBairros" placeholder="Bairro" autocomplete="off" disabled required></label>
       <datalist id="listaCidades"></datalist>
       <datalist id="listaBairros"></datalist>
-      <p class="sub" id="lugarRecado" aria-live="polite">Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem. Cidades pelo IBGE, bairros pelo OpenStreetMap, CEP pelo ViaCEP. Bairro fora da lista: escreva no campo.</p>
-      <label>4. Nicho (obrigatório)<input id="nicho" placeholder="exemplo: gráfica"></label>
+      <p class="sub" id="lugarRecado" aria-live="polite"></p>
+      <label>4 Nicho<input id="nicho" placeholder="gráfica"></label>
       <div class="acoes">
         <button class="botao forte" type="submit">Montar garimpo</button>
-        <button class="botao" type="button" id="carregarProva">Carregar empresas de prova</button>
-        <button class="botao" type="button" id="limparTudo">Limpar tudo</button>
+        <button class="botao discreto" type="button" id="carregarProva">Empresas de prova</button>
+        <button class="botao discreto" type="button" id="limparTudo">Limpar</button>
         <span id="recado"></span>
       </div>
     </form>
+    <p class="dados-linha">Seus dados ficam só neste navegador.</p>
     <div class="fila" id="fila"></div>
   </section>
 
   <section class="visual" data-aba="mapa" hidden>
     <div class="cartao">
-      <h2 id="tituloEmpresas">Empresas do bairro em foco</h2>
+      <h2 id="tituloEmpresas">Empresas</h2>
       <div id="empresas"></div>
     </div>
     <details class="cartao mapa" id="mapaApoio">
-      <summary><strong>Ver mapa do bairro</strong> (apoio, fora do caminho principal)</summary>
-      <p class="sub" id="mapaTitulo">Nenhum bairro montado ainda. Preencha estado, cidade, bairro e nicho na aba Garimpo.</p>
+      <summary><strong>Mapa</strong></summary>
+      <p class="sub" id="mapaTitulo"></p>
       <iframe id="mapa" title="Mapa do bairro no Google Maps" loading="lazy" src="about:blank"></iframe>
-      <p class="limite">O contorno aparece quando o Google reconhece o bairro. Clicar numa empresa aponta o mapa para ela. O mapa só carrega quando você abre este apoio, para não atrasar a tela.</p>
+      <p class="limite">Contorno quando o Google reconhece o bairro.</p>
     </details>
   </section>
 
   <section class="cartao" data-aba="mapa" hidden>
-    <h2>Refine a lista</h2>
+    <h2>Filtros</h2>
     
     <div class="filtros">
       <label>Buscar nome ou telefone<input id="fBusca" placeholder="nome ou 97654"></label>
@@ -225,31 +227,31 @@
   </section>
 
   <section class="cartao" data-aba="bases" hidden>
-    <h2>Bases oficiais, tudo separado</h2>
-    <p class="sub">Três listas separadas e nunca misturadas: <strong>postos pela ANP</strong>, <strong>escolas pelo Inep</strong> e <strong>hospitais pelo CNES</strong>. A base nacional é grande demais para esta página: baixe o recorte da sua cidade no aplicativo local, ou o arquivo fatiado da fonte oficial, cole aqui e trabalhe igual. Tudo fica guardado só no seu navegador, ninguém vê nada de ninguém. Só entra ativa, e item selecionado que entra no CRM nasce no funil com fonte rotulada.</p>
+    <h2>Bases oficiais</h2>
+    <p class="sub">Postos, escolas e hospitais, separados. Cole o recorte da cidade.</p>
     <div class="filtros">
-      <label>Estado<input id="baseEstado" placeholder="exemplo: MG"></label>
-      <label>Cidade<input id="baseCidade" placeholder="exemplo: Belo Horizonte"></label>
-      <label>Bairro<input id="baseBairro" placeholder="exemplo: Savassi"></label>
+      <label>Estado<input id="baseEstado" placeholder="MG"></label>
+      <label>Cidade<input id="baseCidade" placeholder="Belo Horizonte"></label>
+      <label>Bairro<input id="baseBairro" placeholder="Savassi"></label>
       <label>Buscar nome<input id="baseBusca" placeholder="nome"></label>
     </div>
     <div id="basesOficiais"></div>
   </section>
 
   <section class="cartao" data-aba="agenda" hidden>
-    <h2>Quem retornar, e quando</h2>
+    <h2>Agenda</h2>
     <p class="sub" id="agendaAviso"></p>
     <div id="agenda"></div>
   </section>
 
   <section class="cartao" data-aba="relatorio" hidden>
-    <h2>O que o garimpo rendeu</h2>
+    <h2>Relatório</h2>
     <div id="relatorio"></div>
   </section>
 
   <section class="cartao" data-aba="ferramentas" hidden>
-    <h2>Seus dados, nas suas mãos</h2>
-    <p class="sub">Tudo guardado só no seu navegador.</p>
+    <h2>Ferramentas</h2>
+    <p class="sub">Seus dados ficam só neste navegador.</p>
     <p>
       <button class="botao" id="letras" type="button">Letras grandes</button>
       <button class="botao" id="copia" type="button">Baixar cópia de segurança</button>
@@ -258,35 +260,35 @@
     </p>
     <div class="ferramentas">
       <div>
-        <h3>Importar lista existente</h3>
-        <p class="sub">Cole o conteúdo do arquivo de planilha texto com cabeçalho. Repetido pelo telefone não duplica.</p>
+        <h3>Importar lista</h3>
+        <p class="sub">Cole a planilha texto. Repetido não duplica.</p>
         <textarea id="importarTexto" rows="5" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea>
         <button class="botao" id="importar" type="button">Importar sem duplicar</button>
         <span id="importarRecado"></span>
       </div>
       <div>
         <h3>Restaurar cópia de segurança</h3>
-        <p class="sub">Cole o conteúdo da cópia baixada. Restaurar troca os dados atuais pelos da cópia.</p>
+        <p class="sub">Cole a cópia. Ela troca os dados atuais.</p>
         <textarea id="restaurarTexto" rows="5"></textarea>
         <button class="botao" id="restaurar" type="button">Restaurar cópia</button>
         <span id="restaurarRecado"></span>
       </div>
       <div>
-        <h3>Modelo de mensagem por nicho</h3>
-        <p class="sub">Editável. Use {nome}, {nicho}, {oferta}, {bairro} e {cidade}.</p>
-        <input id="modeloNicho" placeholder="Nicho, por exemplo padaria">
+        <h3>Mensagem por nicho</h3>
+        <p class="sub">{nome} {nicho} {oferta} {bairro} {cidade}</p>
+        <input id="modeloNicho" placeholder="padaria">
         <textarea id="modeloTexto" rows="4" placeholder="Olá {nome}, de {bairro}, {cidade}..."></textarea>
         <button class="botao" id="guardarModelo" type="button">Guardar modelo</button>
         <span id="modeloRecado"></span>
       </div>
       <div>
-        <h3>Ajuda rápida</h3>
+        <h3>Ajuda</h3>
         <ul>
-          <li>Estado, cidade, bairro e nicho são obrigatórios juntos.</li>
-          <li>Empresa encontrada fica na área de escolha, só o selecionado nasce no funil, sem planilha no meio.</li>
-          <li>Mensagem preparada é rascunho para revisão manual.</li>
-          <li>Não abordar fica fora de qualquer abordagem.</li>
-          <li>Faça cópia de segurança e guarde o arquivo.</li>
+          <li>Os quatro campos, juntos.</li>
+          <li>Só o selecionado vai para o CRM.</li>
+          <li>Mensagem é rascunho. Revise antes.</li>
+          <li>Não abordar fica fora.</li>
+          <li>Fontes: IBGE, OpenStreetMap, ViaCEP, ANP, Inep, CNES e Receita.</li>
         </ul>
       </div>
     </div>
@@ -296,24 +298,24 @@
     <h2>Tenha o seu MAPro</h2>
     <ol class="passos">
       <li>Abra <a href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener">github.com/gazzire/MAPro</a>.</li>
-      <li>Aperte <strong>Fork</strong> para copiar o MAPro para a sua própria conta do GitHub.</li>
-      <li>No seu repositório, em configurações, ligue o <strong>Pages</strong> no ramo <strong>main</strong>, pasta <strong>docs</strong>.</li>
-      <li>O seu endereço fica <strong>usuario.github.io/MAPro</strong>, com o seu nome de usuário no lugar de usuario.</li>
+      <li>Aperte <strong>Fork</strong>.</li>
+      <li>Ligue o <strong>Pages</strong>: <strong>main</strong>, pasta <strong>docs</strong>.</li>
+      <li>Seu endereço: <strong>usuario.github.io/MAPro</strong>.</li>
     </ol>
-    <p>Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.</p>
+    <p>Cada um com a sua cópia e os seus dados.</p>
     <p><a class="botao" href="https://github.com/gazzire/MAPro" target="_blank" rel="noopener" style="text-decoration:none">Quero o meu MAPro no GitHub</a></p>
   </section>
 
   <section class="cartao" data-aba="crm" hidden>
-    <h2>CRM próprio: funil que arrasta para o lado</h2>
+    <h2>CRM</h2>
     <p class="sub" id="crmFoco"></p>
-    <p class="sub">Arraste o cartão para outra etapa. Fica guardado.</p>
+    <p class="sub">Arraste para mudar de etapa.</p>
     <div class="funil" id="funil"></div>
     <div id="foraSituacao"></div>
   </section>
 </main>
 <footer>
-  MAPro, código aberto no GitHub: <a href="https://github.com/gazzire/MAPro">github.com/gazzire/MAPro</a>. Foco só no Google. Mensagem preparada só sai depois de revisão manual, nenhum disparo automático.
+  MAPro no GitHub: <a href="https://github.com/gazzire/MAPro">github.com/gazzire/MAPro</a>
 </footer>
 
 <script>
@@ -807,14 +809,11 @@ function desenharEmpresas(){
   var caixa = document.getElementById("empresas");
   if(!lista.length){
     caixa.innerHTML = !foco.nicho
-      ? "<div class='vazio'><strong>Nenhum garimpo montado ainda.</strong><br>Preencha estado, cidade, bairro e nicho na aba Garimpo. Se quiser só conhecer a tela, aperte Carregar empresas de prova.</div>"
-      : "<div class='vazio'><strong>Ainda não há empresa de " + esc(foco.nicho)
-      + " em " + esc(foco.bairro) + ", " + esc(foco.cidade) + ", " + esc(foco.estado) + ".</strong><br>"
-      + "Nenhuma empresa de outro nicho é mostrada como resultado. "
-      + "A coleta de verdade roda no aplicativo local, na máquina da pessoa, e enche esta lista com as empresas desse nicho nesse bairro.</div>";
+      ? "<div class='vazio'><strong>Nada aqui ainda.</strong><br>Monte um garimpo.</div>"
+      :  '<div class="vazio"><strong>Sem empresa de '+esc(foco.nicho)+' aqui ainda.</strong><br>A coleta roda no aplicativo local.</div>';
     return;
   }
-  var barra = '<div class="barra-escolha"><p class="sub">Área de escolha: nada entra no CRM sozinho. '
+  var barra = '<div class="barra-escolha"><p class="sub">'
     + 'Selecione só o cliente que vai para o CRM. <strong id="contadorEscolha">'
     + Object.keys(selecionadas).length + ' selecionados</strong></p>'
     + '<button class="botao" type="button" id="selecionarFiltrados">Selecionar todos os filtrados</button> '
@@ -896,7 +895,7 @@ function desenharEmpresas(){
 function desenharFunil(){
   document.getElementById("crmFoco").textContent = foco.nicho
     ? "Mostrando só " + foco.nicho + " em " + foco.bairro + ", " + foco.cidade + ", " + foco.estado + "."
-    : "Funil vazio. Monte um garimpo ou carregue as empresas de prova para conhecer.";
+    : "Funil vazio.";
   var funil = document.getElementById("funil");
   funil.innerHTML = ETAPAS.map(function(etapa){
     var dentro = EMPRESAS.filter(function(e){ return noCrm(e) && doFoco(e) && ativaNoFunil(e) && etapaDe(e)===etapa; });
@@ -1016,13 +1015,13 @@ function carregarCidades(uf, manterCidade, depois){
     encherLista("listaCidades", cidades.map(function(c){ return c.nome; }));
     campoCidade.disabled=false;
     campoCidade.placeholder="digite e escolha a cidade de "+uf;
-    lugarRecado(cidades.length+" cidades de "+uf+" pelo IBGE"+(daGuarda?", guardadas neste navegador":"")+". Escolha a cidade e os bairros dela aparecem.");
+    lugarRecado(cidades.length+" cidades.");
     if(manterCidade){ campoCidade.value=manterCidade; cidadeEscolhida=manterCidade; }
     if(depois) depois();
   }
   if(guardadas && guardadas.length){ aplicar(guardadas, true); return; }
   campoCidade.disabled=true; campoCidade.placeholder="buscando cidades de "+uf+"...";
-  lugarRecado("Buscando as cidades de "+uf+" no IBGE...");
+  lugarRecado("Buscando cidades...");
   fetch("https://servicodados.ibge.gov.br/api/v1/localidades/estados/"+uf+"/municipios?orderBy=nome")
     .then(function(r){ if(!r.ok) throw new Error("fonte"); return r.json(); })
     .then(function(dados){
@@ -1034,7 +1033,7 @@ function carregarCidades(uf, manterCidade, depois){
     .catch(function(){
       cidadesDoEstado=[]; encherLista("listaCidades",[]);
       campoCidade.disabled=false; campoCidade.placeholder="digite a cidade";
-      lugarRecado("Não deu para buscar as cidades no IBGE agora. Digite a cidade, nada foi inventado.");
+      lugarRecado("Sem lista agora. Digite a cidade.");
       if(depois) depois();
     });
 }
@@ -1056,7 +1055,7 @@ function carregarBairros(manterBairro){
   }
   if(guardados && guardados.length){ aplicar(guardados, true); return; }
   campoBairro.disabled=true; campoBairro.placeholder="buscando bairros de "+cidade+"...";
-  lugarRecado("Buscando os bairros de "+cidade+"...");
+  lugarRecado("Buscando bairros...");
   var consulta='[out:json][timeout:25];area["name"="'+cidade.replace(/"/g,"")+'"]["admin_level"="8"]->.a;'
     +'(node["place"~"suburb|neighbourhood"](area.a);way["place"~"suburb|neighbourhood"](area.a);'
     +'relation["place"~"suburb|neighbourhood"](area.a););out tags;';
@@ -1077,7 +1076,7 @@ function carregarBairros(manterBairro){
     .catch(function(){
       bairrosDaCidade=[]; encherLista("listaBairros",[]);
       campoBairro.disabled=false; campoBairro.placeholder="escreva o bairro";
-      lugarRecado("Não deu para buscar os bairros agora. Escreva o bairro no campo, nada foi inventado.");
+      lugarRecado("Sem lista agora. Digite o bairro.");
       if(manterBairro) campoBairro.value=manterBairro;
     });
 }
@@ -1105,7 +1104,7 @@ function zerarCascata(){
   if(campoCidade){ campoCidade.disabled=true; campoCidade.placeholder="escolha o estado primeiro"; }
   if(campoBairro){ campoBairro.disabled=true; campoBairro.placeholder="escolha a cidade primeiro"; }
   var cep=document.getElementById("cepLugar"); if(cep) cep.value="";
-  lugarRecado("Coloque o estado e as cidades dele aparecem. Escolha a cidade e os bairros dela aparecem.");
+  lugarRecado("");
 }
 function preencherPorCep(cep){
   var digitos=String(cep||"").replace(/\D/g,"");
@@ -1205,7 +1204,7 @@ document.getElementById("formulario").addEventListener("submit", function(ev){
   }
   if(faltando.length){
     recado.className = "erro";
-    recado.textContent = "O garimpo não começa: falta preencher " + faltando.join(", ") + ". Estado, cidade, bairro e nicho são obrigatórios juntos.";
+    recado.textContent = "Falta: " + faltando.join(", ") + ".";
     document.getElementById("fila").innerHTML = "";
     return;
   }
@@ -1531,7 +1530,7 @@ function desenharBases(){
         '<p class="sub">'+esc(x.detalhe)+' | Fonte: '+esc(x.fonte)+
         (x.fonteData?' ('+esc(x.fonteData)+')':'')+'</p>'+
         '</article>';
-    }).join("") || '<p class="sub">Nada guardado ainda nesta lista. Cole o arquivo fatiado abaixo.</p>';
+    }).join("") || '<p class="sub">Nada guardado. Cole o recorte abaixo.</p>';
     return '<section><h3>'+info.rotulo+' ('+BASES[setor].length+' guardados)</h3>'+
       '<p class="sub">Separados: '+esc(contagens)+
       (dataDaBase(setor)?'. Data da base: '+esc(dataDaBase(setor))+
@@ -1540,10 +1539,10 @@ function desenharBases(){
       '. Fonte oficial: '+esc(info.fonte)+
       '. <a href="'+info.pagina+'" target="_blank" rel="noopener">Abrir a fonte</a></p>'+
       '<details><summary>Importar arquivo fatiado desta lista</summary>'+
-      '<textarea id="baseTexto-'+setor+'" rows="5" style="width:100%" placeholder="Cole aqui o conteúdo do arquivo fatiado, baixado no aplicativo local ou na fonte oficial"></textarea>'+
+      '<textarea id="baseTexto-'+setor+'" rows="5" style="width:100%" placeholder="Cole o recorte"></textarea>'+
       '<button class="botao" type="button" data-base-importar="'+setor+'">Importar sem misturar</button> '+
       '<span id="baseRecado-'+setor+'"></span></details>'
-      + '<div class="barra-escolha"><p class="sub">Área de escolha desta lista: só o selecionado nasce no CRM. '
+      + '<div class="barra-escolha"><p class="sub">'
       + '<strong data-contador-base="'+setor+'">0 selecionados</strong></p>'
       + '<button class="botao" type="button" data-base-todos="'+setor+'">Selecionar todos os filtrados</button> '
       + '<button class="botao forte" type="button" data-base-enviar="'+setor+'">Enviar selecionados para o CRM</button></div>'
@@ -1641,9 +1640,8 @@ function dataDaBase(setor){
     var feitos=ordem.filter(function(par){ return document.getElementById(par[0]).value.trim(); }).length;
     var guia=document.getElementById("primeiroUso");
     if(guia) guia.innerHTML = feitos>=4
-      ? "<strong>Pronto.</strong> Aperte Montar garimpo e veja o primeiro resultado."
-      : "<strong>Primeiro uso em um minuto.</strong> Passo "+(feitos+1)+" de 4: preencha "+
-        ordem[feitos][1]+". Estado, cidade, bairro e nicho, um de cada vez.";
+      ? "Pronto para montar."
+      : (feitos+1)+" de 4: "+ordem[feitos][1]+".";
   }); });
 ["baseEstado","baseCidade","baseBairro","baseBusca"].forEach(function(id){
   var campo=document.getElementById(id);
