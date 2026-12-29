@@ -3378,7 +3378,7 @@ def consultar_local(con, dados, coletor=None):
 
 def origens_do_github():
     """A pagina do autor e, numa copia, a pagina de quem copiou."""
-    origens = {"https://gazzire.github.io"}
+    origens = {"https://gazzire.github.io", "https://mapro.gazire.com.br"}
     for arquivo, padrao in ((BASE / ".git" / "config", r"github\.com[:/]([\w-]+)/"),
                             (BASE / "minha-pagina.txt", r"(?:https://)?([\w-]+)\.github\.io")):
         try:

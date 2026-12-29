@@ -28,7 +28,7 @@ if errorlevel 1 start "MAPro coletor" /min ".venv\Scripts\python.exe" gleads.py
 powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){ try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/api/saude -TimeoutSec 2 | Out-Null; exit 0 } catch { Start-Sleep -Seconds 1 } }; exit 1"
 if errorlevel 1 goto erro
 echo Pronto. Voltando para a pagina consultar...
-start "" "https://gazzire.github.io/MAPro/"
+start "" "https://mapro.gazire.com.br/"
 exit /b 0
 :erro
 echo Nao consegui preparar o MAPro. Confira a internet e clique duas vezes de novo.

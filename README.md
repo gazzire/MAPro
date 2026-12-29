@@ -2,9 +2,9 @@
 
 Web Scraping de empresas no Google Maps por estado, cidade, bairro e nicho, com CRM próprio: o resultado fica na área de escolha e só o selecionado nasce no funil da ferramenta.
 
-[![Usar agora](https://img.shields.io/badge/Usar%20agora-abrir%20o%20MAPro-2ea44f?style=for-the-badge)](https://gazzire.github.io/MAPro/)
+[![Usar agora](https://img.shields.io/badge/Usar%20agora-abrir%20o%20MAPro-2ea44f?style=for-the-badge)](https://mapro.gazire.com.br/)
 
-Endereço para entrar e já usar, sem instalar nada: https://gazzire.github.io/MAPro/
+Endereço para entrar e já usar, sem instalar nada: https://mapro.gazire.com.br/
 
 ![Tela visual do MAPro: mapa com o contorno do bairro à esquerda e empresas com a informação separada à direita](prova-mapa.png)
 
@@ -15,7 +15,8 @@ Cada usuário com o seu MAPro, pelo próprio GitHub:
 1. Abra https://github.com/gazzire/MAPro
 2. Aperte **Fork** para copiar o MAPro para a sua própria conta do GitHub.
 3. No seu repositório, em configurações, ligue o **Pages** no ramo **main**, pasta **docs**.
-4. O seu endereço fica **usuario.github.io/MAPro**, com o seu nome de usuário no lugar de usuario.
+4. Apague o arquivo **docs/CNAME** da sua cópia: ele guarda o endereço do autor.
+5. O seu endereço fica **usuario.github.io/MAPro**, com o seu nome de usuário no lugar de usuario.
 
 Cada pessoa tem a própria cópia e os próprios dados, guardados no navegador e na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.
 
@@ -235,7 +236,7 @@ Foco só no Google: nada de raspagem de Instagram.
 A interface também vive em docs/index.html, para abrir no celular e no
 computador pelo GitHub Pages. Quando o Pages estiver ligado nas
 configurações do repositório, escolhendo a pasta docs do ramo main, o
-endereço da interface é https://gazzire.github.io/MAPro/
+endereço da interface é https://mapro.gazire.com.br/
 
 ## Licença
 
@@ -248,7 +249,8 @@ Cada usuário com o seu, pelo próprio GitHub:
 1. Abra https://github.com/gazzire/MAPro
 2. Aperte Fork para copiar o MAPro para a sua própria conta do GitHub.
 3. No seu repositório, em configurações, ligue o Pages no ramo main, pasta docs.
-4. O seu endereço fica usuario.github.io/MAPro, com o seu nome de usuário no lugar de usuario.
+4. Apague o arquivo docs/CNAME da sua cópia: ele guarda o endereço do autor.
+5. O seu endereço fica usuario.github.io/MAPro, com o seu nome de usuário no lugar de usuario.
 
 Cada pessoa tem a própria cópia, os próprios dados guardados no navegador e
 na máquina dela, sem conta no MAPro e sem misturar com os dados de ninguém.
