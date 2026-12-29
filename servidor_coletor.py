@@ -26,6 +26,8 @@ def origem_permitida(origem):
     extras = [o.strip() for o in os.environ.get("MAPRO_ORIGENS", "").split(",") if o.strip()]
     # O Render informa de quem e a copia: o coletor so atende a pagina do dono.
     dono = os.environ.get("RENDER_GIT_REPO_SLUG", "gazzire/MAPro").split("/")[0].lower()
+    if dono == "gazzire":
+        extras.append("https://mapro.gazire.com.br")
     if origem in extras or origem == "https://" + dono + ".github.io":
         return origem
     if re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d+)?", origem or ""):

@@ -5,7 +5,7 @@ Copie tudo abaixo da linha e cole na outra inteligencia artificial.
 ---
 
 Voce vai continuar o MAPro, aplicativo do Andre Luiz Gazire Maia em
-github.com/gazzire/MAPro, ativo em https://gazzire.github.io/MAPro/
+github.com/gazzire/MAPro, ativo em https://mapro.gazire.com.br/
 
 ## Objetivo, sem negociar
 

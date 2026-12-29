@@ -24,7 +24,7 @@ coletor = ["playwright"]
 mapro = "gleads:main"
 
 [project.urls]
-Homepage = "https://gazzire.github.io/MAPro/"
+Homepage = "https://mapro.gazire.com.br/"
 Repository = "https://github.com/gazzire/MAPro"
 
 [tool.setuptools]
