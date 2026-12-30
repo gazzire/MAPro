@@ -157,3 +157,9 @@ def calcular_nota(empresa):
 
 def cnpj_situacao_cuidado(situacao):
     return (situacao or "").strip().upper() in SITUACOES_CUIDADO
+
+
+def link_site(site):
+    """So http e https viram link: um site importado com javascript: nao executa nada."""
+    s = str(site or "").strip()
+    return s if s.lower().startswith(("http://", "https://")) else "https://" + s.lstrip("/")

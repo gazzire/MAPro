@@ -747,10 +747,12 @@ function mudarEtapa(id, novaEtapa){
 function etapaDe(e){ return e.etapa || etapasGuardadas()[e.id] || "Novo"; }
 function esc(t){ return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+// Só http e https viram link: um site importado com javascript: não executa nada.
+function linkSite(s){ s=String(s||"").trim(); return /^https?:\/\//i.test(s) ? s : "https://"+s.replace(/^\/+/,""); }
 function blocoSite(e){
   if(!e.site) return '<span class="sem">Não tem site</span>';
-  if(!siteDeVerdade(e.site)) return '<span class="sem">Só rede social, não conta como site</span><br><a href="'+esc(e.site)+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
-  return '<span class="tem">Tem site</span><br><a href="'+esc(e.site)+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
+  if(!siteDeVerdade(e.site)) return '<span class="sem">Só rede social, não conta como site</span><br><a href="'+esc(linkSite(e.site))+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
+  return '<span class="tem">Tem site</span><br><a href="'+esc(linkSite(e.site))+'" target="_blank" rel="noopener">'+esc(e.site)+'</a>';
 }
 function blocoWhats(e){
   if(!ehCelular(e.telefone)) return "Não, telefone fixo ou sem celular";
@@ -767,7 +769,7 @@ function blocoSocial(e){
 function ehProva(e){ return e.prova || String(e.id||"").indexOf("prova-")===0; }
 function linhaAvaliacao(e){
   var aval = (e.avaliacao!=null && e.avaliacao!=="")
-    ? String(e.avaliacao).replace(".",",") + ' <span class="estrela">★</span>'
+    ? esc(String(e.avaliacao).replace(".",",")) + ' <span class="estrela">★</span>'
     : "Sem avaliação";
   return aval + (e.categoria ? " · " + esc(e.categoria) : "");
 }
@@ -786,7 +788,7 @@ function pilulas(e){
   var destino = encodeURIComponent([e.endereco||e.nome, e.cidade, e.estado].filter(Boolean).join(", "));
   if(e.telefone) botoes.push('<a class="pilula" href="tel:+55'+soDigitos(e.telefone)+'">☎ Ligar</a>');
   botoes.push('<a class="pilula" href="https://www.google.com/maps/dir/?api=1&destination='+destino+'" target="_blank" rel="noopener">➤ Rotas</a>');
-  if(siteDeVerdade(e.site)) botoes.push('<a class="pilula" href="'+esc(e.site)+'" target="_blank" rel="noopener">◎ Site</a>');
+  if(siteDeVerdade(e.site)) botoes.push('<a class="pilula" href="'+esc(linkSite(e.site))+'" target="_blank" rel="noopener">◎ Site</a>');
   else if(e.site) botoes.push('<span class="pilula semsite">Sem site, só rede social</span>');
   else botoes.push('<span class="pilula semsite">Sem site</span>');
   if(ehCelular(e.telefone) && !e.naoAbordar)
