@@ -40,7 +40,7 @@ from mapro_fontes import (URL_BAIRROS_OSM, URL_CEP_VIACEP, URL_CIDADES_IBGE,
                           consulta_bairros_osm, normalizar_bairros_osm,
                           normalizar_cep, normalizar_cidades_ibge, url_cep,
                           url_cidades_ibge)
-from mapro_regras import (NAO_E_SITE, SITUACOES_CUIDADO, calcular_nota, cnpj_situacao_cuidado, cnpj_valido,
+from mapro_regras import (link_site, NAO_E_SITE, SITUACOES_CUIDADO, calcular_nota, cnpj_situacao_cuidado, cnpj_valido,
                           classificar_site, extrair_contatos_do_site,
                           extrair_facebook, formatar_telefone_oficial,
                           link_whatsapp, mascara_cep, mascara_cnpj,
@@ -2398,7 +2398,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         pilulas.append('<a class="pilula" href="https://www.google.com/maps/dir/?api=1'
                        '&destination=' + destino + '" target="_blank" rel="noopener">➤ Rotas</a>')
         if codigo_site == "tem":
-            pilulas.append('<a class="pilula" href="' + esc(e["site"]) +
+            pilulas.append('<a class="pilula" href="' + esc(link_site(e["site"])) +
                            '" target="_blank" rel="noopener">◎ Site</a>')
         elif codigo_site == "so_rede_social":
             pilulas.append('<span class="pilula semsite">Sem site, só rede social</span>')
@@ -2471,7 +2471,7 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
                 continue
             conteudo = esc(valor)
             if rotulo == "Site" and empresa.get("site"):
-                conteudo = esc(rotulo_site) + ': <a href="' + esc(empresa["site"]) + \
+                conteudo = esc(rotulo_site) + ': <a href="' + esc(link_site(empresa["site"])) + \
                     '" target="_blank" rel="noopener">' + esc(empresa["site"]) + "</a>"
             if rotulo == "WhatsApp" and whatsapp and not e["nao_abordar"]:
                 conteudo += ' | <a href="' + whatsapp + '" target="_blank" rel="noopener">' + \

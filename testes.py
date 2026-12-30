@@ -1453,6 +1453,15 @@ def main():
     else:
         _os.environ["RENDER_GIT_REPO_SLUG"] = _antes
 
+    _ruim = [gleads.link_site(s) for s in ("javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "//x.com")]
+    conferir("site importado nunca vira link que executa codigo",
+             all(l.startswith("https://") for l in _ruim)
+             and gleads.link_site("http://a.com") == "http://a.com"
+             and gleads.link_site("www.a.com") == "https://www.a.com", str(_ruim))
+    _pagina = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
+    conferir("a pagina so monta link de site pelo linkSite",
+             "href=\"'+esc(e.site)" not in _pagina and _pagina.count("esc(linkSite(e.site))") == 3)
+
     con.close()
 
     print()
