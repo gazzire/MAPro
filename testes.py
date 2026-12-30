@@ -1000,6 +1000,10 @@ def main():
     # Tela limpa: rotulo curto, sem paragrafo, fonte so na ajuda
     pagina_limpa = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
     tela_limpa = gleads.pagina(con)
+    raiz = Path(__file__).parent
+    conferir("README em ingles e em portugues, cada um com botao para o outro",
+             'href="README.pt-BR.md"' in (raiz / "README.md").read_text(encoding="utf-8")
+             and 'href="README.md"' in (raiz / "README.pt-BR.md").read_text(encoding="utf-8"))
     conferir("titulo MAPro - Web Scraping nas duas telas e no README",
              "<title>MAPro - Web Scraping</title>" in pagina_limpa
              and "<p>Web Scraping</p>" in pagina_limpa
