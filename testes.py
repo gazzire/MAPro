@@ -343,6 +343,24 @@ def main():
              and enriquecida["instagram"] == "@lojaoficial"
              and enriquecida["facebook"] == "facebook.com/lojaoficial", enriquecida)
 
+    # A nota confere o site: abre, tem cadeado, se ajusta ao celular
+    ver = lambda url, html: gleads.enriquecer_do_site({"nome": "L", "site": url}, baixar=lambda u: html)["site_problemas"]
+    boa = '<html><head><meta name="viewport" content="width=device-width"></head></html>'
+    conferir("site sem problema fica ok", ver("https://loja.com.br", boa) == "ok")
+    conferir("site sem cadeado e sem ajuste ao celular",
+             ver("http://loja.com.br", "<html></html>") ==
+             "abre sem cadeado de seguran\u00e7a, n\u00e3o se ajusta ao celular")
+
+    def falha(erro):
+        def baixar(url):
+            raise erro
+        return gleads.enriquecer_do_site({"nome": "L", "site": "https://loja.com.br"}, baixar=baixar).get("site_problemas")
+    import socket, urllib.error
+    conferir("pagina 404 e endereco que nao existe contam como site que nao abre",
+             falha(urllib.error.HTTPError("u", 404, "x", {}, None)) == "n\u00e3o abre"
+             and falha(urllib.error.URLError(socket.gaierror())) == "n\u00e3o abre")
+    conferir("bloqueio a robo e demora nao acusam o site",
+             falha(urllib.error.HTTPError("u", 403, "x", {}, None)) is None and falha(TimeoutError()) is None)
     nota, motivos = gleads.calcular_nota({"tem_site": 1, "instagram": "@a", "site_problemas": "n\u00e3o abre"})
     conferir("site com problema soma na nota e aparece no motivo",
              nota == 20 and motivos == ["site com problema: n\u00e3o abre"], (nota, motivos))

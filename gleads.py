@@ -24,10 +24,12 @@ import json
 import os
 import random
 import re
+import socket
 import sqlite3
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 import zipfile
 from datetime import date, datetime
@@ -40,7 +42,7 @@ from mapro_fontes import (URL_BAIRROS_OSM, URL_CEP_VIACEP, URL_CIDADES_IBGE,
                           consulta_bairros_osm, normalizar_bairros_osm,
                           normalizar_cep, normalizar_cidades_ibge, url_cep,
                           url_cidades_ibge)
-from mapro_regras import (link_site, NAO_E_SITE, SITUACOES_CUIDADO, calcular_nota, cnpj_situacao_cuidado, cnpj_valido,
+from mapro_regras import (link_site, problemas_do_site, NAO_E_SITE, SITUACOES_CUIDADO, calcular_nota, cnpj_situacao_cuidado, cnpj_valido,
                           classificar_site, extrair_contatos_do_site,
                           extrair_facebook, formatar_telefone_oficial,
                           link_whatsapp, mascara_cep, mascara_cnpj,
@@ -112,6 +114,8 @@ def conectar(caminho=None):
     colunas = [l[1] for l in con.execute("PRAGMA table_info(empresas)")]
     if "facebook" not in colunas:
         con.execute("ALTER TABLE empresas ADD COLUMN facebook TEXT")
+    if "site_problemas" not in colunas:
+        con.execute("ALTER TABLE empresas ADD COLUMN site_problemas TEXT")
     for coluna, tipo in (("etiquetas", "TEXT"), ("responsavel", "TEXT"),
                          ("proxima_acao_data", "TEXT"), ("horario", "TEXT"),
                          ("anuncia", "INTEGER"), ("anuncio_texto", "TEXT"),
@@ -668,9 +672,9 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
             tem_site, email, instagram, facebook, endereco, categoria, avaliacao, qtd_avaliacoes,
             link_maps, estado, cidade, bairro, nicho, oferta, nota, motivos, etapa,
             origem, prova, nao_abordar, proxima_acao, mensagem, coletado_em, criado_em,
-            etiquetas, responsavel, proxima_acao_data, horario, anuncia, anuncio_texto, no_crm)
+            etiquetas, responsavel, proxima_acao_data, horario, anuncia, anuncio_texto, no_crm, site_problemas)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Novo',
-            ?, ?, 0, 'Revisar e abordar', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ?, ?, 0, 'Revisar e abordar', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (empresa.get("codigo_lugar"), empresa.get("nome"), empresa.get("telefone"),
          so_digitos(empresa.get("telefone")), empresa.get("site"), empresa["tem_site"],
          empresa.get("email"), empresa.get("instagram"), empresa.get("facebook"),
@@ -682,7 +686,7 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
          1 if prova else 0, mensagem, agora(), agora(),
          empresa.get("etiquetas"), empresa.get("responsavel"),
          empresa.get("proxima_acao_data"), empresa.get("horario"),
-         empresa.get("anuncia"), empresa.get("anuncio_texto"), 1 if direto_crm else 0))
+         empresa.get("anuncia"), empresa.get("anuncio_texto"), 1 if direto_crm else 0, empresa.get("site_problemas")))
     empresa_id = cur.lastrowid
     registrar(con, empresa_id,
               "Entrou na área de escolha pela consulta de " + nicho + " em " +
@@ -1858,6 +1862,18 @@ def ler_lista_html(html):
     return empresas
 
 
+def site_fora_do_ar(erro):
+    """
+    So quando da para afirmar: pagina que nao existe, erro do servidor ou
+    endereco que nao responde. Bloqueio a robo, demora e certificado ficam
+    como "nao conferido", para nunca acusar um site que abre no navegador.
+    """
+    if isinstance(erro, urllib.error.HTTPError):
+        return erro.code in (404, 410) or erro.code >= 500
+    motivo = getattr(erro, "reason", None)
+    return isinstance(motivo, (socket.gaierror, ConnectionRefusedError))
+
+
 def enriquecer_do_site(empresa, baixar=None):
     """
     E-mail e redes sociais a partir do site da propria empresa.
@@ -1867,17 +1883,19 @@ def enriquecer_do_site(empresa, baixar=None):
     tem_site, _ = classificar_site(site)
     if not tem_site:
         return empresa
+    final = site if "://" in site else "http://" + site
     try:
         if baixar is not None:
             conteudo = baixar(site)
         else:
-            pedido = urllib.request.Request(site, headers={"User-Agent": "MAPro local"})
+            pedido = urllib.request.Request(final, headers={"User-Agent": "MAPro local"})
             with urllib.request.urlopen(pedido, timeout=10) as resposta:
+                final = resposta.geturl()
                 conteudo = resposta.read(300000).decode("utf-8", "ignore")
-    except Exception:
-        return empresa
+    except Exception as erro:
+        return dict(empresa, site_problemas="não abre") if site_fora_do_ar(erro) else empresa
     email, instagram = extrair_contatos_do_site(conteudo)
-    empresa = dict(empresa)
+    empresa = dict(empresa, site_problemas=problemas_do_site(final, conteudo))
     if email and not empresa.get("email"):
         empresa["email"] = email
     if instagram and not empresa.get("instagram"):
@@ -3343,6 +3361,7 @@ def empresa_para_pagina(e):
         "id": "local-" + str(e["id"]), "codigoLugar": e.get("codigo_lugar") or "",
         "nome": e.get("nome") or "", "telefone": e.get("telefone") or "",
         "site": e.get("site") or "", "email": e.get("email") or "",
+        "siteProblemas": e.get("site_problemas") or "",
         "instagram": e.get("instagram") or "", "facebook": e.get("facebook") or "",
         "endereco": e.get("endereco") or "", "categoria": e.get("categoria") or "",
         "avaliacao": e.get("avaliacao"), "qtd": e.get("qtd_avaliacoes") or 0,
