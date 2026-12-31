@@ -50,6 +50,22 @@ def extrair_contatos_do_site(html):
         instagram = "@" + m.group(1).lower()
     return email, instagram
 
+def problemas_do_site(url_final, html):
+    """
+    O que da para afirmar abrindo a pagina inicial. Devolve "ok" ou a lista
+    dos problemas. So entra o que se ve sem rodar a pagina.
+    """
+    problemas = []
+    if (url_final or "").lower().startswith("http://"):
+        problemas.append("abre sem cadeado de segurança")
+    if "<html" in (html or "").lower() and not re.search(r"name\s*=\s*[\"']?viewport", html, re.I):
+        problemas.append("não se ajusta ao celular")
+    return ", ".join(problemas) or "ok"
+
+def site_com_problema(empresa):
+    achado = empresa.get("site_problemas")
+    return achado if achado and achado != "ok" else ""
+
 def parece_celular(telefone):
     """Celular brasileiro: DDD + 9 digitos comecando com 9."""
     d = so_digitos(telefone)
@@ -133,6 +149,9 @@ def calcular_nota(empresa):
     if not empresa.get("tem_site"):
         nota += 35
         motivos.append("sem site de verdade")
+    elif site_com_problema(empresa):
+        nota += 20
+        motivos.append("site com problema: " + site_com_problema(empresa))
     avaliacao = empresa.get("avaliacao")
     if avaliacao is not None and avaliacao < 4.0:
         nota += 20
