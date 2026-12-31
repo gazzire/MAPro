@@ -2703,12 +2703,12 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
         str(rende.get("responderam") or 0) + " respostas)</li></ul></section>")
     resumo_bases = resumo_bases_oficiais(con)
     blocos_bases = []
+    cnpjs_no_crm = {so_digitos(l["cnpj"]) for l in con.execute(
+        "SELECT cnpj FROM empresas WHERE no_crm = 1 AND cnpj IS NOT NULL")}
     for chave_setor, setor in SETORES_OFICIAIS.items():
         contagens = ", ".join(g + ": " + str(resumo_bases[chave_setor].get(g, 0))
                               for g in setor["grupos"])
         itens_base = listar_base_oficial(con, chave_setor)[:60]
-        cnpjs_no_crm = {so_digitos(l["cnpj"]) for l in con.execute(
-            "SELECT cnpj FROM empresas WHERE no_crm = 1 AND cnpj IS NOT NULL")}
         def caixa_base(i):
             if so_digitos(i["cnpj"]) and so_digitos(i["cnpj"]) in cnpjs_no_crm:
                 return ('<label class="escolha"><input type="checkbox" checked disabled> '
