@@ -17,6 +17,8 @@ from urllib.parse import urlparse
 
 import gleads
 
+# Um pedido de consulta tem quatro campos curtos; o resto e abuso.
+MAXIMO_PEDIDO = 4096
 TRAVA = threading.Lock()
 CONSULTAS = []
 LIMITE_CONSULTAS_HORA = max(1, int(os.environ.get("MAPRO_CONSULTAS_HORA", "6")))
@@ -86,14 +88,33 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder_json({"ok": False, "erro": "Caminho nao existe."}, status=404)
 
     def do_POST(self):
-        pedinte = self.headers.get("Origin")
-        if pedinte and not origem_permitida(pedinte):
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            tamanho = -1
+        if not 0 <= tamanho <= MAXIMO_PEDIDO:
+            self.close_connection = True
+            self.responder_json({"ok": False, "coletou": False,
+                                 "erro": "Pedido grande demais."}, status=413)
+            return
+        # Le antes de recusar e antes da trava: quem manda devagar nao segura a fila.
+        corpo = self.rfile.read(tamanho)
+        # Sem origem tambem nao entra: a pagina do dono sempre se identifica.
+        if not origem_permitida(self.headers.get("Origin")):
             self.responder_json({"ok": False, "coletou": False,
                                  "erro": "Este coletor é de outra conta. Ligue o seu."},
                                 status=403)
             return
         if urlparse(self.path).path != "/api/consultar":
             self.responder_json({"ok": False, "erro": "Caminho nao existe."}, status=404)
+            return
+        try:
+            pedido = json.loads(corpo.decode("utf-8") or "{}")
+        except (ValueError, RecursionError):
+            pedido = None
+        if not isinstance(pedido, dict) or not all(isinstance(v, str) for v in pedido.values()):
+            self.responder_json({"ok": False, "coletou": False,
+                                 "erro": "Pedido incompleto."}, status=400)
             return
         if not TRAVA.acquire(blocking=False):
             self.responder_json(
@@ -102,8 +123,6 @@ class Manipulador(BaseHTTPRequestHandler):
                          "Espere ela terminar e aperte de novo."}, status=429)
             return
         try:
-            tamanho = int(self.headers.get("Content-Length") or 0)
-            pedido = json.loads(self.rfile.read(tamanho).decode("utf-8") or "{}")
             self.responder_json(consultar(pedido))
         except gleads.BloqueioDetectado as erro:
             self.responder_json({"ok": False, "coletou": False, "erro": str(erro)},
@@ -111,9 +130,6 @@ class Manipulador(BaseHTTPRequestHandler):
         except (gleads.ColetorIndisponivel, ValueError) as erro:
             self.responder_json({"ok": False, "coletou": False, "erro": str(erro)},
                                 status=502)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            self.responder_json({"ok": False, "coletou": False,
-                                 "erro": "Pedido incompleto."}, status=400)
         finally:
             TRAVA.release()
 

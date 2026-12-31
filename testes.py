@@ -1476,6 +1476,30 @@ def main():
     else:
         _os.environ["RENDER_GIT_REPO_SLUG"] = _antes
 
+    import http.client as _http
+    import threading as _th
+    _web = _sc.ThreadingHTTPServer(("127.0.0.1", 0), _sc.Manipulador)
+    _th.Thread(target=_web.serve_forever, daemon=True).start()
+    def _pedir(corpo, origem="http://127.0.0.1:8765", tamanho=None):
+        c = _http.HTTPConnection("127.0.0.1", _web.server_port, timeout=10)
+        cab = {"Content-Length": str(len(corpo) if tamanho is None else tamanho)}
+        if origem:
+            cab["Origin"] = origem
+        c.request("POST", "/api/consultar", body=corpo, headers=cab)
+        r = c.getresponse()
+        r.read()
+        c.close()
+        return r.status
+    _sc.CONSULTAS.clear()
+    _codigos = (_pedir(b"{}", origem=None), _pedir(b"{}", origem="https://estranho.example"),
+                _pedir(b"", tamanho=10**9), _pedir(b"", tamanho=-1), _pedir(b"[1]"),
+                _pedir(b'{"estado": 5}'), _pedir(b"nao e json"))
+    conferir("coletor recusa pedido sem origem, grande demais ou mal formado",
+             _codigos == (403, 403, 413, 413, 400, 400, 400), str(_codigos))
+    conferir("pedido recusado nao gasta consulta do dono", _sc.CONSULTAS == [])
+    _web.shutdown()
+    _web.server_close()
+
     _ruim = [gleads.link_site(s) for s in ("javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "//x.com")]
     conferir("site importado nunca vira link que executa codigo",
              all(l.startswith("https://") for l in _ruim)
