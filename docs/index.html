@@ -708,10 +708,12 @@ function conferirCepEmpresa(e){
       salvarEmpresas(); desenharTudo();
     });
 }
+function problemaDoSite(e){ return e.siteProblemas && e.siteProblemas !== "ok" ? e.siteProblemas : ""; }
 function nota(e){
   var n = 0, motivos = [];
   if(!e.site){ n += 40; motivos.push("não tem site"); }
   else if(!siteDeVerdade(e.site)){ n += 30; motivos.push("só rede social, não conta como site"); }
+  if(siteDeVerdade(e.site) && problemaDoSite(e)){ n += 20; motivos.push("site com problema: " + problemaDoSite(e)); }
   if(ehCelular(e.telefone)){ n += 20; motivos.push("tem celular, dá para chamar no WhatsApp"); }
   if(e.avaliacao && e.avaliacao < 4.0){ n += 20; motivos.push("avaliação baixa no Google"); }
   if(e.qtd && e.qtd < 30){ n += 10; motivos.push("poucas avaliações"); }
@@ -805,7 +807,7 @@ function notaDiscreta(e){
   return '<div class="sinais">'
     + sinal(!!e.instagram, "Instagram", "Sem Instagram")
     + sinal(ehCelular(e.telefone), "WhatsApp", "Sem WhatsApp")
-    + sinal(siteDeVerdade(e.site), "Site", "Sem site")
+    + (siteDeVerdade(e.site) && problemaDoSite(e) ? '<span class="sinal nao" style="text-decoration:none">! Site ' + esc(problemaDoSite(e)) + '</span>' : sinal(siteDeVerdade(e.site), "Site", "Sem site"))
     + '<span class="sinal pontos">Pontuação ' + n.valor
     + (motivo ? ' <small>' + esc(motivo) + '</small>' : '') + '</span></div>';
 }
@@ -1395,7 +1397,7 @@ function buscarLocal(caminho, opcoes, limiteMs){
 // numera a partir de 1: o numero deles nao identifica nada, so o codigo do
 // lugar no Google (ou nome com o mesmo telefone ou endereco).
 var DO_GOOGLE = ["nome","telefone","site","email","instagram","facebook","endereco",
-  "categoria","avaliacao","qtd","horario","codigoLugar","cep"];
+  "categoria","avaliacao","qtd","horario","codigoLugar","cep","siteProblemas"];
 function mesmaEmpresa(a, b){
   if(a.codigoLugar && b.codigoLugar) return a.codigoLugar === b.codigoLugar;
   if(normalizar(a.nome) !== normalizar(b.nome)) return false;
