@@ -343,6 +343,10 @@ def main():
              and enriquecida["instagram"] == "@lojaoficial"
              and enriquecida["facebook"] == "facebook.com/lojaoficial", enriquecida)
 
+    nota, motivos = gleads.calcular_nota({"tem_site": 1, "instagram": "@a", "site_problemas": "n\u00e3o abre"})
+    conferir("site com problema soma na nota e aparece no motivo",
+             nota == 20 and motivos == ["site com problema: n\u00e3o abre"], (nota, motivos))
+
     # Progresso guardado e retomada: lote registrado, rodar de novo nao duplica
     lotes = gleads.ultimos_lotes(con)
     conferir("progresso dos lotes guardado",
