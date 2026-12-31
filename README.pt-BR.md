@@ -369,3 +369,11 @@ CRM, bases oficiais e tela. Google, Receita, bases oficiais, CRM, agenda e
 relatório leem e escrevem no mesmo cadastro da empresa: achada num lado, ela
 aparece enriquecida no outro, e divergência continua sinal visível. A página e
 o aplicativo local seguem as mesmas regras, conferidas por teste de fonte única.
+
+## Limpar uma lista de contatos
+
+Separa contatos inválidos e repetidos com o motivo e deixa de fora quem pediu para não ser contatado. O arquivo original não muda.
+
+```
+python mapro_limpeza.py lista.csv --nao-contatar bloqueio.txt
+```

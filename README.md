@@ -174,3 +174,11 @@ The browser collector is optional: `pip install "mapro[coletor]"` and then `play
 ## License
 
 MIT, free for everyone. See `LICENSE`.
+
+## Clean a contact list
+
+Separates invalid and repeated contacts with the reason, and keeps out who asked not to be contacted. The original file is not changed.
+
+```
+python mapro_limpeza.py list.csv --nao-contatar block.txt
+```

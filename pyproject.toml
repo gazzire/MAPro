@@ -28,4 +28,4 @@ Homepage = "https://mapro.gazire.com.br/"
 Repository = "https://github.com/gazzire/MAPro"
 
 [tool.setuptools]
-py-modules = ["gleads", "mapro_regras", "mapro_fontes", "mapro_crm"]
+py-modules = ["gleads", "mapro_regras", "mapro_fontes", "mapro_crm", "mapro_limpeza"]
