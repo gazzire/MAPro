@@ -69,6 +69,8 @@ python3 gleads.py prova
 
 Ready-made messages carry nobody's name. Write yours once in **Como você se apresenta** (how you introduce yourself), under the message templates.
 
+No collector address comes built in. Each person creates their own (`docs/SERVIDOR.md`) and pastes the address on the page, once per browser.
+
 ## The screen
 
 The embedded Google map is on the left, no paid key needed. The neighborhood outline is not guaranteed: if Google does not recognize the neighborhood as a place, the map shows the region without the line, and the screen says so.

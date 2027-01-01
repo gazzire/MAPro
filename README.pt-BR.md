@@ -99,6 +99,8 @@ Você pode filtrar o funil por estado, cidade e bairro nos campos de filtro.
 
 As mensagens prontas não levam o nome de ninguém. Escreva o seu uma vez em **Como você se apresenta**, junto dos modelos de mensagem.
 
+Nenhum endereço de coletor vem de fábrica. Cada pessoa cria o seu (`docs/SERVIDOR.md`) e cola o endereço na página, uma vez em cada navegador.
+
 ## A tela visual: mapa de um lado, empresas do outro
 
 A consulta é bem visual. Do lado esquerdo fica o mapa do Google embutido,
