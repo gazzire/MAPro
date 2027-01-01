@@ -97,6 +97,8 @@ python3 gleads.py prova
 
 Você pode filtrar o funil por estado, cidade e bairro nos campos de filtro.
 
+As mensagens prontas não levam o nome de ninguém. Escreva o seu uma vez em **Como você se apresenta**, junto dos modelos de mensagem.
+
 ## A tela visual: mapa de um lado, empresas do outro
 
 A consulta é bem visual. Do lado esquerdo fica o mapa do Google embutido,

@@ -67,6 +67,8 @@ python3 gleads.py prova
 5. What you want to sell, for example website and marketing for clinics.
 6. Press **Fazer a consulta**. Each business found enters the funnel at the first stage, with a score and the reason.
 
+Ready-made messages carry nobody's name. Write yours once in **Como você se apresenta** (how you introduce yourself), under the message templates.
+
 ## The screen
 
 The embedded Google map is on the left, no paid key needed. The neighborhood outline is not guaranteed: if Google does not recognize the neighborhood as a place, the map shows the region without the line, and the screen says so.
