@@ -1352,7 +1352,7 @@ def main():
              and "Não tem empresa neste nicho neste bairro" not in _tela_sem_coleta
              and "/api/saude" in _pagina_vazia and "/api/consultar" in _pagina_vazia
              and "127.0.0.1:8765" in _pagina_vazia
-             and "mapro-coletor.onrender.com" in _pagina_vazia
+             and "mapro-coletor.onrender.com" not in _pagina_vazia
              and "coletasReais[chaveConsulta" in _pagina_vazia
              and 'id="estadoColeta"' in _pagina_vazia
              and _pagina_vazia.count('mostrarAba("mapa")') == 1
@@ -1431,10 +1431,11 @@ def main():
     conferir("bloqueio do Google para honesto no servidor, sem vazio fingido",
              _bloqueio_ok)
     conferir("pagina chama o servidor na nuvem e nao manda baixar nada",
-             "mapro-coletor.onrender.com" in _pagina_vazia
+             "mapro-coletor.onrender.com" not in _pagina_vazia
              and "MAPro.bat" not in _pagina_vazia
              and "Baixar e ligar" not in _pagina_vazia
-             and "servidor.json" in _pagina_vazia)
+             and "servidor.json" not in _pagina_vazia
+             and "mapro-meu-coletor" in _pagina_vazia)
     _docker = (Path(__file__).parent / "Dockerfile").read_text(encoding="utf-8")
     _render = (Path(__file__).parent / "render.yaml").read_text(encoding="utf-8")
     conferir("servidor pronto para subir gratis no Render",

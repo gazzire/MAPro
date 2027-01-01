@@ -17,12 +17,16 @@ na mesma data.
 ## Toque do dono, uma vez so
 
 1. Criar conta no Render entrando com o GitHub.
-2. New, Blueprint, escolher o repositorio `gazzire/MAPro`.
+2. New, Blueprint, escolher o repositorio da sua copia do MAPro.
 3. Confirmar o servico `mapro-coletor` no plano Free e aplicar.
-4. Esperar ficar Live. O endereco esperado e
-   `https://mapro-coletor.onrender.com`, que a pagina ja chama.
-   Se o nome estiver ocupado, trocar a linha `url` em
-   `docs/servidor.json` pelo endereco que o Render mostrar.
+4. Esperar ficar Live e copiar o endereco que o Render mostrar.
+5. Na pagina, apertar **Fazer a consulta**, colar o endereco e guardar.
+   Nenhum endereco vem de fabrica: cada pessoa cola o seu, em cada
+   navegador que usar.
+
+O coletor so atende a pagina do proprio dono (`SEUUSUARIO.github.io`).
+Para usar a sua pagina em outro endereco, criar no Render a variavel
+`MAPRO_ORIGENS` com esse endereco.
 
 Sem chave guardada, sem segredo em conversa. Cada usuario com a sua
 copia sobe o seu servidor do mesmo jeito, no endereco dele.

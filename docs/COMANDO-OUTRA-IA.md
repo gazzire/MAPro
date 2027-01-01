@@ -67,8 +67,8 @@ nada de lista de arquivos, nada de comando para o usuario.
   consulta, espera acordar, recebe empresas na escolha. Limite de
   6 consultas por hora, uma coleta de cada vez, bloqueio do Google
   para honesto com motivo, banco da consulta morre no pedido.
-  Endereco esperado: https://mapro-coletor.onrender.com, trocavel
-  em docs/servidor.json. Passo do dono em docs/SERVIDOR.md.
+  Cada pessoa cola o endereco do proprio coletor na pagina.
+  Passo em docs/SERVIDOR.md.
 
 ## Padrao das tres ferramentas lidas por inteiro
 
