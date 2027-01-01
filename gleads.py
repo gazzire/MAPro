@@ -131,6 +131,7 @@ def conectar(caminho=None):
         CREATE TABLE IF NOT EXISTS modelos_mensagem (
             nicho TEXT PRIMARY KEY, texto TEXT NOT NULL, atualizado_em TEXT
         )""")
+    con.execute("CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT)")
     con.execute("""
         CREATE TABLE IF NOT EXISTS lotes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -565,18 +566,18 @@ def bloco_receita_texto(empresa):
 
 
 MODELOS_PADRAO = (
-    ("posto bandeira branca", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
-    ("posto", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?"),
-    ("escola particular", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
-    ("escola", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
-    ("hospital filantrópico", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
-    ("hospital", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
-    ("clínica", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas e posso mostrar uma ideia pronta para vocês captarem mais pacientes pelo Google, sem compromisso. Posso te mandar aqui?"),
-    ("barbearia", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias e posso mostrar uma ideia pronta para encher mais a agenda pelo Google, sem compromisso. Posso te mandar aqui?"),
-    ("restaurante", "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para restaurantes e posso mostrar uma ideia pronta para trazer mais clientes pelo Google, sem compromisso. Posso te mandar aqui?"),
-    ("loja", "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para lojas e posso mostrar uma ideia pronta para vender mais para quem busca no bairro, sem compromisso. Posso te mandar aqui?"),
+    ("posto bandeira branca", "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("posto", "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?"),
+    ("escola particular", "Olá, tudo bem? {apresentacao}Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("escola", "Olá, tudo bem? {apresentacao}Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("hospital filantrópico", "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("hospital", "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?"),
+    ("clínica", "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas e posso mostrar uma ideia pronta para vocês captarem mais pacientes pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("barbearia", "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias e posso mostrar uma ideia pronta para encher mais a agenda pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("restaurante", "Olá, tudo bem? {apresentacao}Vi o {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para restaurantes e posso mostrar uma ideia pronta para trazer mais clientes pelo Google, sem compromisso. Posso te mandar aqui?"),
+    ("loja", "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para lojas e posso mostrar uma ideia pronta para vender mais para quem busca no bairro, sem compromisso. Posso te mandar aqui?"),
 )
-MODELO_GERAL = ("Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, "
+MODELO_GERAL = ("Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, "
                 "em {bairro}, {cidade}. Trabalho com {oferta} e posso te mostrar "
                 "uma ideia pronta, sem compromisso. Posso te mandar aqui?")
 
@@ -610,11 +611,28 @@ def salvar_modelo(con, nicho, texto):
     return texto.strip()
 
 
-def preparar_mensagem(empresa, oferta, modelo=None, nicho="", bairro="", cidade=""):
+def salvar_apresentacao(con, texto):
+    """Como a pessoa se apresenta nas mensagens. Vazio apaga."""
+    texto = " ".join((texto or "").split())[:120]
+    con.execute("INSERT INTO ajustes (chave, valor) VALUES ('apresentacao', ?) "
+                "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor", (texto,))
+    con.commit()
+    return texto
+
+
+def ler_apresentacao(con):
+    linha = con.execute("SELECT valor FROM ajustes WHERE chave = 'apresentacao'").fetchone()
+    return linha["valor"] if linha else ""
+
+
+def preparar_mensagem(empresa, oferta, modelo=None, nicho="", bairro="", cidade="",
+                      apresentacao=""):
     """Texto de abordagem para revisão manual. Nunca sai sozinho."""
     nome = empresa.get("nome") or "sua empresa"
     texto = modelo or modelo_padrao_para_nicho(nicho or empresa.get("nicho"))
-    return (texto.replace("{nome}", nome)
+    quem = (apresentacao or "").strip().rstrip(" .!")
+    return (texto.replace("{apresentacao}", quem + ". " if quem else "")
+            .replace("{nome}", nome)
             .replace("{nicho}", nicho or empresa.get("nicho") or "")
             .replace("{oferta}", oferta or "site e marketing para empresas locais")
             .replace("{bairro}", bairro or empresa.get("bairro") or "")
@@ -665,7 +683,8 @@ def entrar_no_funil(con, empresa, estado, cidade, bairro, nicho, oferta, prova=F
         empresa["facebook"] = extrair_facebook(empresa.get("site"))
     nota, motivos = calcular_nota(empresa)
     empresa["motivos"] = ", ".join(motivos)
-    mensagem = preparar_mensagem(empresa, oferta, modelo=modelo_para_nicho(con, nicho), nicho=nicho, bairro=bairro, cidade=cidade)
+    mensagem = preparar_mensagem(empresa, oferta, modelo=modelo_para_nicho(con, nicho), nicho=nicho, bairro=bairro, cidade=cidade,
+                                 apresentacao=ler_apresentacao(con))
 
     cur = con.execute("""
         INSERT INTO empresas (codigo_lugar, nome, telefone, telefone_digitos, site,
@@ -2787,7 +2806,10 @@ def pagina(con, estado="", cidade="", bairro="", aviso="", nicho="", filtros=Non
 <textarea name="conteudo" rows="6" style="width:100%"></textarea><br>
 <button type="submit">Restaurar cópia</button></form></details>
 <details><summary>Mensagem por nicho</summary>
-<p>{nome} {nicho} {oferta} {bairro} {cidade}</p>
+<form method="post" action="/apresentacao">
+<label>Como você se apresenta <input name="texto" maxlength="120" placeholder="Aqui é Maria, da Studio Z"></label>
+<button type="submit">Guardar apresentação</button></form>
+<p>{apresentacao} {nome} {nicho} {oferta} {bairro} {cidade}</p>
 <form method="post" action="/modelo">
 <label>Nicho <input name="nicho" required></label><br>
 <textarea name="texto" rows="4" style="width:100%" required></textarea><br>
@@ -3605,6 +3627,10 @@ class Manipulador(BaseHTTPRequestHandler):
                          " empresas de volta ao funil.")
             except (ValueError, json.JSONDecodeError) as erro:
                 aviso = "Não deu para restaurar: " + str(erro)
+        elif self.path == "/apresentacao":
+            guardada = salvar_apresentacao(con, campo("texto"))
+            aviso = ("Apresentação guardada. Vale para as próximas empresas."
+                     if guardada else "Apresentação apagada.")
         elif self.path == "/modelo":
             try:
                 salvar_modelo(con, campo("nicho"), campo("texto"))

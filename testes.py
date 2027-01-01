@@ -127,7 +127,8 @@ def main():
 
     # Mensagem preparada, mas nunca disparada sozinha
     conferir("mensagem de abordagem preparada para revisao",
-             bool(pior["mensagem"]) and "André" in pior["mensagem"], pior["mensagem"])
+             bool(pior["mensagem"]) and "Andr" not in pior["mensagem"] and "{" not in pior["mensagem"],
+             pior["mensagem"])
 
     # Coletor real sem Playwright: limite honesto, sem fingir, com instalacao
     importar_original = gleads.importar_playwright
@@ -468,6 +469,17 @@ def main():
                                    nicho="padaria", bairro="Savassi", cidade="Belo Horizonte")
     conferir("modelo editavel guardado e aplicado com revisao manual",
              msg == "Olá Padaria X, de Savassi, Belo Horizonte: site novo para padaria. Revisar antes.", msg)
+
+    sem_nome = gleads.preparar_mensagem({"nome": "Loja Y"}, "", nicho="loja")
+    conferir("mensagem de fabrica nao leva nome de ninguem",
+             sem_nome.startswith("Olá, tudo bem? Vi a Loja Y") and "Andr" not in sem_nome
+             and "GAZIRE" not in sem_nome and "{" not in sem_nome, sem_nome)
+    gleads.salvar_apresentacao(con, "Aqui é Maria, da Studio Z.")
+    com_nome = gleads.preparar_mensagem({"nome": "Loja Y"}, "", nicho="loja",
+                                        apresentacao=gleads.ler_apresentacao(con))
+    conferir("cada um assina com a propria apresentacao",
+             "Aqui é Maria, da Studio Z. Vi a Loja Y" in com_nome, com_nome)
+    gleads.salvar_apresentacao(con, "")
 
     copia = gleads.copia_seguranca(con)
     total_antes = copia["empresas"].__len__()

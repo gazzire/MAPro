@@ -323,7 +323,11 @@
       </div>
       <div>
         <h3>Mensagem por nicho</h3>
-        <p class="sub">{nome} {nicho} {oferta} {bairro} {cidade}</p>
+        <label for="apresentacao">Como você se apresenta</label>
+        <input id="apresentacao" maxlength="120" placeholder="Aqui é Maria, da Studio Z">
+        <button class="botao" id="guardarApresentacao" type="button">Guardar apresentação</button>
+        <span id="apresentacaoRecado"></span>
+        <p class="sub">{apresentacao} {nome} {nicho} {oferta} {bairro} {cidade}</p>
         <input id="modeloNicho" placeholder="padaria">
         <textarea id="modeloTexto" rows="4" placeholder="Olá {nome}, de {bairro}, {cidade}..."></textarea>
         <button class="botao" id="guardarModelo" type="button">Guardar modelo</button>
@@ -886,18 +890,22 @@ function modeloDe(nicho){
   try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
   if(modelos[nicho]) return modelos[nicho];
   var n = (nicho||"").toLowerCase();
-  if(n.indexOf("bandeira branca")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("posto")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("escola particular")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("escola")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("filantr")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("hospital")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("barbearia")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias, sem compromisso. Posso te mandar aqui?";
-  if(n.indexOf("clinica")>-1 || n.indexOf("clínica")>-1) return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas, sem compromisso. Posso te mandar aqui?";
-  return "Olá, tudo bem? Sou o André, da GAZIRE. Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta}, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("bandeira branca")>-1) return "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Como posto de bandeira branca, vocês decidem sozinhos, sem matriz mandando, e é aí que presença no Google vira cliente na bomba e na loja. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("posto")>-1) return "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para postos e posso mostrar uma ideia pronta para o motorista da região encontrar vocês primeiro no Google, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("escola particular")>-1) return "Olá, tudo bem? {apresentacao}Vi a {nome} em {bairro}, {cidade}. Época de matrícula se ganha na busca dos pais no Google. Trabalho com {oferta} para escolas particulares e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("escola")>-1) return "Olá, tudo bem? {apresentacao}Vi a {nome} em {bairro}, {cidade}. Trabalho com {oferta} para escolas e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("filantr")>-1) return "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Hospital filantrópico vive de confiança e de ser encontrado por quem precisa. Trabalho com {oferta} e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("hospital")>-1) return "Olá, tudo bem? {apresentacao}Vi o {nome} em {bairro}, {cidade}. Trabalho com {oferta} para hospitais e posso mostrar uma ideia pronta, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("barbearia")>-1) return "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para barbearias, sem compromisso. Posso te mandar aqui?";
+  if(n.indexOf("clinica")>-1 || n.indexOf("clínica")>-1) return "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta} para clínicas, sem compromisso. Posso te mandar aqui?";
+  return "Olá, tudo bem? {apresentacao}Vi a {nome} no Google Maps, em {bairro}, {cidade}. Trabalho com {oferta}, sem compromisso. Posso te mandar aqui?";
+}
+function lerApresentacao(){
+  try{ return localStorage.getItem("mapro-apresentacao") || ""; }catch(err){ return ""; }
 }
 function mensagemDe(e){
-  return modeloDe(e.nicho).replace("{nome}",e.nome).replace("{nicho}",e.nicho)
+  var quem = lerApresentacao().trim().replace(/[ .!]+$/,"");
+  return modeloDe(e.nicho).replace("{apresentacao}", quem ? quem+". " : "").replace("{nome}",e.nome).replace("{nicho}",e.nicho)
     .replace("{oferta}","site e marketing").replace("{bairro}",e.bairro).replace("{cidade}",e.cidade);
 }
 function desenharAgenda(){
@@ -1603,7 +1611,7 @@ try{
 document.getElementById("copia").addEventListener("click", function(){
   var modelos = {};
   try{ modelos = JSON.parse(localStorage.getItem("mapro-modelos") || "{}"); }catch(err){}
-  var conteudo = JSON.stringify({ferramenta:"MAPro",versao:VERSAO,empresas:EMPRESAS,modelos:modelos,bases:BASES}, null, 2);
+  var conteudo = JSON.stringify({ferramenta:"MAPro",versao:VERSAO,empresas:EMPRESAS,modelos:modelos,apresentacao:lerApresentacao(),bases:BASES}, null, 2);
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([conteudo], {type:"application/json"}));
   a.download = "mapro-copia-seguranca.json";
@@ -1616,6 +1624,10 @@ document.getElementById("restaurar").addEventListener("click", function(){
     EMPRESAS = dados.empresas;
     if(dados.bases){ BASES = dados.bases; salvarBases(); desenharBases(); }
     try{ localStorage.setItem("mapro-modelos", JSON.stringify(dados.modelos||{})); }catch(err){}
+    if(typeof dados.apresentacao==="string"){
+      try{ localStorage.setItem("mapro-apresentacao", dados.apresentacao); }catch(err){}
+      document.getElementById("apresentacao").value = dados.apresentacao;
+    }
     salvarEmpresas(); desenharTudo();
     document.getElementById("restaurarRecado").textContent = "Cópia restaurada: "+EMPRESAS.length+" empresas.";
   }catch(err){
@@ -1638,6 +1650,13 @@ document.getElementById("importar").addEventListener("click", function(){
   });
   salvarEmpresas(); desenharTudo();
   document.getElementById("importarRecado").textContent = novas+" novas na área de escolha, "+repetidas+" repetidas sem duplicar.";
+});
+document.getElementById("apresentacao").value = lerApresentacao();
+document.getElementById("guardarApresentacao").addEventListener("click", function(){
+  var texto = document.getElementById("apresentacao").value.trim();
+  try{ localStorage.setItem("mapro-apresentacao", texto); }catch(err){}
+  document.getElementById("apresentacaoRecado").textContent = texto ? "Apresentação guardada." : "Apresentação apagada.";
+  desenharEmpresas();
 });
 document.getElementById("guardarModelo").addEventListener("click", function(){
   var nicho = document.getElementById("modeloNicho").value.trim();
