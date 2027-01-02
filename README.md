@@ -1,4 +1,4 @@
-![MAPro](capa-mapro-animado.gif)
+![MAPro](capa-mapro-grande.gif)
 
 # MAPro - Web Scraping
 
