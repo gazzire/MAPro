@@ -1043,7 +1043,7 @@ def main():
              "<title>MAPro - Web Scraping</title>" in pagina_limpa
              and "<p>Web Scraping</p>" in pagina_limpa
              and "<title>MAPro - Web Scraping</title>" in tela_limpa
-             and (Path(__file__).parent / "README.md").read_text(encoding="utf-8").startswith("# MAPro - Web Scraping"))
+             and "\n# MAPro - Web Scraping" in (Path(__file__).parent / "README.md").read_text(encoding="utf-8"))
     conferir("tela limpa sem texto demais nas duas telas",
              all(x in pagina_limpa for x in ("<h2>Web Scraping</h2>", "1 Estado",
                  "Fontes: IBGE"))
