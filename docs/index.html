@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="MAPro: Web Scraping no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. O resultado fica na área de escolha e só o selecionado nasce no funil, sem planilha no meio.">
+<meta name="description" content="MAPro: Web Scraping no Google Maps por estado, cidade, bairro e nicho, com CRM próprio. Só o que você escolhe vai para o funil, sem planilha no meio.">
 <meta name="theme-color" content="#0c0f14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -311,13 +311,13 @@
     <div class="ferramentas">
       <div>
         <h3>Importar lista</h3>
-        <textarea id="importarTexto" rows="5" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea>
+        <textarea id="importarTexto" aria-label="Lista para importar" rows="5" placeholder="nome;telefone;site;estado;cidade;bairro;nicho"></textarea>
         <button class="botao" id="importar" type="button">Importar sem duplicar</button>
         <span id="importarRecado"></span>
       </div>
       <div>
         <h3>Restaurar cópia de segurança</h3>
-        <textarea id="restaurarTexto" rows="5"></textarea>
+        <textarea id="restaurarTexto" aria-label="Cópia de segurança para restaurar" rows="5"></textarea>
         <button class="botao" id="restaurar" type="button">Restaurar cópia</button>
         <span id="restaurarRecado"></span>
       </div>
@@ -328,8 +328,8 @@
         <button class="botao" id="guardarApresentacao" type="button">Guardar apresentação</button>
         <span id="apresentacaoRecado"></span>
         <p class="sub">{apresentacao} {nome} {nicho} {oferta} {bairro} {cidade}</p>
-        <input id="modeloNicho" placeholder="padaria">
-        <textarea id="modeloTexto" rows="4" placeholder="Olá {nome}, de {bairro}, {cidade}..."></textarea>
+        <input id="modeloNicho" aria-label="Nicho da mensagem" placeholder="padaria">
+        <textarea id="modeloTexto" aria-label="Texto da mensagem" rows="4" placeholder="Olá {nome}, de {bairro}, {cidade}..."></textarea>
         <button class="botao" id="guardarModelo" type="button">Guardar modelo</button>
         <span id="modeloRecado"></span>
       </div>
