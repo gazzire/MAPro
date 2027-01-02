@@ -1481,6 +1481,21 @@ function buscarServidor(caminho, opcoes, limiteMs){
     return resp;
   }).catch(function(erro){ if(relogio) clearTimeout(relogio); throw erro; });
 }
+// Diz se a lista veio inteira: sem isso, 20 parecem ser tudo o que existe.
+function textoDoRelato(dados){
+  var semTelefone = 0, incompleta = false, limite = false;
+  (dados.resumos||[]).forEach(function(resumo){
+    var r = resumo.relato || {};
+    semTelefone += r.sem_telefone || 0;
+    if(r.parou === "sem_crescer" || r.parou === "prazo") incompleta = true;
+    if(r.parou === "limite") limite = true;
+  });
+  var texto = dados.empresas.length + " empresas";
+  if(semTelefone) texto += ", " + semTelefone + " sem telefone";
+  if(incompleta) texto += ". Pode estar incompleta: o Google parou de carregar, consulte de novo";
+  else if(limite) texto += ". Parou no limite, pode haver mais";
+  return texto;
+}
 function consultarNoLocal(estado, cidade, bairros, nicho){
   var respondeu = false;
   function tentarServidor(vezes){
@@ -1531,7 +1546,7 @@ function consultarNoLocal(estado, cidade, bairros, nicho){
       });
       salvarColetasReais();
       juntarEmpresasDoLocal(dados.empresas, fonte, rodada);
-      marcarFonte(fonte, dados.empresas.length + " empresas");
+      marcarFonte(fonte, textoDoRelato(dados));
       var primeira = !chegou; chegou = true;
       estadoConsulta = {tipo:"pronto", mensagem:""};
       desenharEstadoColeta();
