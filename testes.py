@@ -1541,6 +1541,10 @@ def main():
              "Pode estar incompleta" in (Path(__file__).parent / "docs" / "index.html")
              .read_text(encoding="utf-8"))
 
+    _campos = ("importarTexto", "restaurarTexto", "modeloNicho", "modeloTexto")
+    conferir("campos sem rotulo visivel tem nome para leitor de tela",
+             all('id="' + campo + '" aria-label="' in _pagina for campo in _campos))
+
     con.close()
 
     print()
