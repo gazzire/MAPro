@@ -1967,6 +1967,14 @@ def abrir_navegador(sync_playwright):
     return navegador, pagina
 
 
+def relato_da_coleta(empresas, parou):
+    """O que veio, o que faltou e por que a lista parou de carregar."""
+    return {"na_lista": len(empresas),
+            "sem_telefone": sum(1 for e in empresas if not e.get("telefone")),
+            "sem_endereco": sum(1 for e in empresas if not e.get("endereco")),
+            "parou": parou}
+
+
 def processar_links(links, abrir_ficha, con=None, limite=None, dormir=time.sleep,
                     pausa=lambda: random.uniform(PAUSA_MINIMA_SEGUNDOS, PAUSA_MAXIMA_SEGUNDOS),
                     ao_coletar=None, progresso=None):
@@ -2023,7 +2031,7 @@ def _erro_google(nicho, estado, cidade, bairro, erro):
 
 
 def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
-                    ao_coletar=None, modo="detalhado", progresso=None):
+                    ao_coletar=None, modo="detalhado", progresso=None, relato=None):
     """
     Coletor real do Google Maps, no desenho aprovado: navegador de verdade
     e visível, deslogado, um bairro por vez, limite por hora, pausa de
@@ -2060,6 +2068,7 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
         # de crescer, em vez de um numero fixo de vezes.
         fim_do_prazo = time.monotonic() + 75
         antes, parada = 0, 0
+        parou = "prazo"
         while time.monotonic() < fim_do_prazo:
             if lista.count():
                 lista.first.hover()  # a roda so anda a lista com o mouse sobre ela
@@ -2068,8 +2077,14 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             agora = pagina.locator('a[href*="/maps/place/"]').count()
             parada = 0 if agora > antes else parada + 1
             antes = agora
-            if agora >= limite or parada >= 8 or \
-                    pagina.locator("text=Você chegou ao final da lista").count():
+            if pagina.locator("text=Você chegou ao final da lista").count():
+                parou = "fim"
+                break
+            if agora >= limite:
+                parou = "limite"
+                break
+            if parada >= 8:
+                parou = "sem_crescer"
                 break
         html_lista = pagina.content()
         motivo = detectar_bloqueio(html_lista, pagina.url)
@@ -2081,6 +2096,8 @@ def coletar_no_maps(nicho, estado, cidade, bairro="", limite=60, con=None,
             raise ColetorIndisponivel(
                 "O Google mostrou empresas, mas o coletor não conseguiu ler. "
                 "Isso é falha do coletor, não falta de empresa.")
+        if relato is not None:
+            relato.update(relato_da_coleta(da_lista, parou))
         if modo == "rápido":
             empresas = []
             for empresa in da_lista:
@@ -2193,14 +2210,16 @@ def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=Fal
              agora(), lote_id))
         con.commit()
 
+    relato = {}
     try:
         parametros = inspect.signature(coletor).parameters
         aceita = ("ao_coletar" in parametros or
                   any(p.kind == inspect.Parameter.VAR_KEYWORD
                       for p in parametros.values()))
         if aceita:
+            extra = {"relato": relato} if "relato" in parametros else {}
             empresas = coletor(nicho, estado, cidade, bairro, con=con,
-                               ao_coletar=ao_coletar, modo=modo)
+                               ao_coletar=ao_coletar, modo=modo, **extra)
             ja_entrou = True
         else:
             empresas = coletor(nicho, estado, cidade, bairro)
@@ -2226,7 +2245,7 @@ def garimpar(con, estado, cidade, bairro, nicho, oferta, coletor=None, prova=Fal
     con.commit()
     return {"bairro": bairro, "coletadas": contagem["coletadas"],
             "novas_no_funil": contagem["novas"], "ja_existiam": contagem["repetidas"],
-            "lote": lote_id}
+            "lote": lote_id, "relato": relato}
 
 
 def garimpar_bairros(con, estado, cidade, bairros, nicho, oferta, coletor=None,

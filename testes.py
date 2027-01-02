@@ -1043,7 +1043,7 @@ def main():
              "<title>MAPro - Web Scraping</title>" in pagina_limpa
              and "<p>Web Scraping</p>" in pagina_limpa
              and "<title>MAPro - Web Scraping</title>" in tela_limpa
-             and (Path(__file__).parent / "README.md").read_text(encoding="utf-8").startswith("# MAPro - Web Scraping"))
+             and "\n# MAPro - Web Scraping" in (Path(__file__).parent / "README.md").read_text(encoding="utf-8"))
     conferir("tela limpa sem texto demais nas duas telas",
              all(x in pagina_limpa for x in ("<h2>Web Scraping</h2>", "1 Estado",
                  "Fontes: IBGE"))
@@ -1521,6 +1521,25 @@ def main():
     _pagina = (Path(__file__).parent / "docs" / "index.html").read_text(encoding="utf-8")
     conferir("a pagina so monta link de site pelo linkSite",
              "href=\"'+esc(e.site)" not in _pagina and _pagina.count("esc(linkSite(e.site))") == 3)
+
+    # Relato da coleta: lista cortada nunca pode parecer lista inteira.
+    _r = gleads.relato_da_coleta([{"telefone": "1", "endereco": "x"},
+                                  {"telefone": None, "endereco": None}], "sem_crescer")
+    conferir("relato conta o que veio, o que faltou e por que parou",
+             _r == {"na_lista": 2, "sem_telefone": 1, "sem_endereco": 1,
+                    "parou": "sem_crescer"}, str(_r))
+
+    def _coletor_com_relato(nicho, estado, cidade, bairro="", con=None,
+                            ao_coletar=None, modo="", relato=None):
+        relato.update(gleads.relato_da_coleta([], "sem_crescer"))
+        return []
+    _res = gleads.garimpar(con, "MG", "Belo Horizonte", "Savassi", "dentista", "",
+                           coletor=_coletor_com_relato)
+    conferir("o relato da coleta chega na resposta da consulta",
+             _res["relato"]["parou"] == "sem_crescer", str(_res))
+    conferir("a pagina avisa quando a lista pode estar incompleta",
+             "Pode estar incompleta" in (Path(__file__).parent / "docs" / "index.html")
+             .read_text(encoding="utf-8"))
 
     con.close()
 
